@@ -14,8 +14,8 @@ const dessin = (c, t) => `<svg viewBox="0 0 45 45" aria-hidden="true"><use href=
 
 export class Echiquier {
   // coupsDe(case) -> [{ to, promotion }] ; surCoup({ from, to, promotion })
-  constructor(el, { coupsDe = () => [], surCoup = () => {}, fixe = false } = {}) {
-    Object.assign(this, { el, coupsDe, surCoup, sens: 'w', pieces: [], choisie: null });
+  constructor(el, { coupsDe = () => [], surCoup = () => {}, surCase = () => false, fixe = false } = {}) {
+    Object.assign(this, { el, coupsDe, surCoup, surCase, sens: 'w', pieces: [], choisie: null });
     el.classList.add('echiquier');
     el.innerHTML = '<div class="cases"></div><div class="pieces"></div><svg class="fleches" viewBox="0 0 8 8" aria-hidden="true"></svg><div class="promo" hidden></div>';
     [this.cases, this.couche, this.svg, this.promo] = el.children;
@@ -134,7 +134,7 @@ export class Echiquier {
     this.el.addEventListener('pointerdown', (e) => {
       if (e.button || !this.promo.hidden) return;
       const n = this.caseSous(e);
-      if (!n) return;
+      if (!n || this.surCase(n)) return;
       const deja = this.choisie;
       if (deja && deja !== n && this.tenter(deja, n)) return;
       const p = this.pieces.find((x) => nomCase(x.s) === n);

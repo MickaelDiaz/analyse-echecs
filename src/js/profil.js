@@ -11,6 +11,7 @@ const PHASES = { ouverture: "l'ouverture", milieu: 'le milieu de partie', finale
 export function resumer(p, fiches, c) {
   const { coups, notes, lignes, tetes } = p, evals = lignes.map((l) => l?.[0]);
   const r = {
+    v: 2, mats: [0, 0], cadeaux: [0, 0],
     c, res: resultat(tetes.Result, c), prec: precisionJoueur(notes, evals, c, coups), precAdv: precisionJoueur(notes, evals, c === 'w' ? 'b' : 'w', coups),
     n: Math.ceil(coups.length / 2), phases: {}, erreurs: [], classes: {}, roque: null, max: 0, min: 100, livre: 0, ouv: null, echanges: 0, dameTot: false,
   };
@@ -23,6 +24,10 @@ export function resumer(p, fiches, c) {
     if (m.color !== c || !n) return;
     const no = +m.before.split(' ')[5];
     r.classes[n.classe] = (r.classes[n.classe] ?? 0) + 1;
+    // Mats en un coup et pièces adverses offertes : combien, et combien saisis
+    if (n.evAvant.mat === (c === 'w' ? 1 : -1)) { r.mats[0]++; if (m.san.endsWith('#')) r.mats[1]++; }
+    const vise = lignes[i][0].pv?.[0]?.slice(2, 4);
+    if (vise && enPrise(plateau(m.before), c === 'w' ? 'b' : 'w').some((x) => x.gain >= 2 && x.s === numCase(vise))) { r.cadeaux[0]++; if (n.perte < 5) r.cadeaux[1]++; }
     r.max = Math.max(r.max, n.wAvant); r.min = Math.min(r.min, n.wApres);
     if (m.flags.match(/[kq]/)) r.roque = no;
     if (m.piece === 'q' && no <= 6 && !m.captured) r.dameTot = true;
@@ -31,7 +36,9 @@ export function resumer(p, fiches, c) {
     if (!MAUVAIS.includes(n.classe)) return;
     const B = plateau(m.after), rep = lignes[i + 1]?.[0]?.pv?.[0];
     const perdue = fiches[i]?.cause === 'piece-en-prise' && rep ? enPrise(B, c).find((x) => x.s === numCase(rep.slice(2, 4)))?.t : null;
+    const deja = !!perdue && enPrise(plateau(m.before), c).some((x) => x.gain >= 2 && x.s === numCase(rep.slice(2, 4)));
     r.erreurs.push({
+      deja,
       i, classe: n.classe, cause: fiches[i]?.cause ?? 'positionnel', perte: Math.round(n.perte), phase: f, san: sanFr(m.san), no,
       tags: fiches[i]?.tags ?? [], piece: perdue ?? null, vite: m.temps !== null && m.temps < 5, zeitnot: m.pendule !== null && base ? m.pendule < Math.min(60, base * 0.15) : false,
       gagnant: n.wAvant >= 80, horloge: m.temps !== null,
@@ -58,8 +65,11 @@ export function profiler(parties) {
   if (n < MIN) return { n, manque: MIN - n };
   const toutes = L.flatMap((p) => p.resume.erreurs.map((e) => ({ ...e, id: p.id })));
   const conseils = [];
-  const ajoute = (id, titre, preuve, conseil, erreurs, cout) => conseils.push({ id, titre, preuve, conseil, cout, erreurs: erreurs.sort((a, b) => b.perte - a.perte).slice(0, 4) });
+  const ajoute = (id, titre, preuve, conseil, erreurs, cout, theme) => conseils.push({ id, titre, preuve, conseil, cout, theme, erreurs: erreurs.sort((a, b) => b.perte - a.perte).slice(0, 4) });
   const dansCombien = (l) => new Set(l.map((e) => e.id)).size;
+
+  const somme = (k) => L.reduce((s, p) => [s[0] + (p.resume[k]?.[0] ?? 0), s[1] + (p.resume[k]?.[1] ?? 0)], [0, 0]);
+  const mats = somme('mats'), cadeaux = somme('cadeaux');
 
   // 1. Causes qui reviennent dans plusieurs parties
   for (const [id, c] of Object.entries(CAUSES)) {
@@ -67,20 +77,27 @@ export function profiler(parties) {
     if (k < 2 || l.length < 3 && id !== 'mat-permis' && id !== 'mat-rate') continue;
     const cout = l.reduce((s, e) => s + e.perte, 0);
     let preuve = `${pl(l.length, 'fois')} dans ${pl(k, 'partie')} sur ${n}`.replace('foiss', 'fois');
-    let conseil = c.conseil;
+    let conseil = c.conseil, theme;
     if (id === 'piece-en-prise') {
-      const t = compter(l.map((e) => e.piece).filter(Boolean))[0];
-      if (t && t[1] >= 2 && t[0] !== 'p') preuve += `, le plus souvent ${feminin(t[0]) ? 'une' : 'un'} ${nomPiece(t[0])}`;
+      const d = l.filter((e) => e.deja).length;
+      const pieces = l.map((e) => e.piece).filter((x) => x && x !== 'p'), t = compter(pieces)[0]; // un pion ne vaut jamais les 2 points que « deja » demande
+      if (t && t[1] >= 2) preuve += `, dont ${t[1]} fois ${feminin(t[0]) ? 'une' : 'un'} ${nomPiece(t[0])}`;
+      if (d >= 3 && d >= pieces.length * 0.3) { preuve += `. ${d} fois, la pièce était déjà attaquée avant ton coup`; conseil = "Avant de chercher ton coup, regarde ce que le dernier coup adverse attaque. Ensuite seulement, vérifie la case où tu veux aller."; }
     }
     if (id === 'tactique-subie' || id === 'tactique-ratee') {
       const t = compter(l.flatMap((e) => e.tags).filter((x) => ['fourchette', 'clouage', 'enfilade', 'decouverte', 'echec-decouverte', 'defenseur', 'menace-mat'].includes(x)))[0];
-      if (t && t[1] >= 2) { preuve += `, surtout : ${LEXIQUE[t[0]][0].toLowerCase()}`; conseil += ` Travaille d'abord ce thème : ${LEXIQUE[t[0]][0].toLowerCase()}.`; }
+      if (t && t[1] >= 2) { theme = t[0]; preuve += `, surtout : ${LEXIQUE[t[0]][0].toLowerCase()}`; conseil += ` Travaille d'abord ce thème : ${LEXIQUE[t[0]][0].toLowerCase()}.`; }
     }
     if (id === 'positionnel') {
       const t = compter(l.flatMap((e) => e.tags).filter((x) => ['affaiblit-roi', 'perd-roque', 'dame-tot', 'deux-fois', 'pion-bord'].includes(x)))[0];
       if (t && t[1] >= 2) { preuve += `, dont ${t[1]} : ${LEXIQUE[t[0]][0].toLowerCase()}`; conseil = LEXIQUE[t[0]][1] + ' ' + conseil; }
     }
-    ajoute(id, c.nom, preuve, conseil, l, id === 'positionnel' ? cout * 0.25 : cout);
+    if (id === 'mat-rate' && mats[0] - mats[1] >= 2) continue; // compté juste après
+    ajoute(id, c.nom, preuve, conseil, l, id === 'positionnel' ? cout * 0.25 : cout, theme);
+  }
+  if (mats[0] - mats[1] >= 2) {
+    const l = toutes.filter((e) => e.cause === 'mat-rate');
+    ajoute('mat-rate', 'Mats en un coup ratés', `${mats[1]} ${mats[1] > 1 ? 'joués' : 'joué'} sur ${mats[0]}`, "Quand le roi adverse a peu de cases, essaie chacun de tes échecs dans ta tête avant tout autre coup. L'un d'eux finit peut-être la partie.", l, l.reduce((s, e) => s + e.perte, 0) + 60 * (mats[0] - mats[1]));
   }
 
   // 2. Le temps
@@ -108,7 +125,7 @@ export function profiler(parties) {
   if (rang.length >= 2 && rang.at(-1)[1].moy - rang[0][1].moy >= 6) {
     const k = rang[0][0], l = toutes.filter((e) => e.phase === k);
     const conseil = { ouverture: "Reste sur une ouverture par couleur et apprends-en les idées plutôt que les coups : centre, développement, roque.", milieu: "Avant chaque coup, demande-toi ce que l'adversaire veut faire, puis cherche les échecs et les prises des deux camps.", finale: "Travaille les bases : opposition des rois, roi et pion contre roi, tour derrière le pion passé. Et sors ton roi tôt." }[k];
-    ajoute('phase-' + k, `Ta phase la plus fragile : ${PHASES[k]}`, `${rang[0][1].moy.toFixed(0)} % de précision, contre ${rang.at(-1)[1].moy.toFixed(0)} % dans ${PHASES[rang.at(-1)[0]]}`, conseil, l, l.reduce((s, e) => s + e.perte, 0) * 0.5);
+    ajoute('phase-' + k, `Ta phase la plus fragile : ${PHASES[k]}`, `${rang[0][1].moy.toFixed(0)} % de précision, contre ${rang.at(-1)[1].moy.toFixed(0)} % dans ${PHASES[rang.at(-1)[0]]}`, conseil, l, l.reduce((s, e) => s + e.perte, 0) * 0.15); // conseil général : après les conseils précis
   }
 
   // 5. Style : des constats, pas des reproches
@@ -120,6 +137,7 @@ export function profiler(parties) {
   if (tot >= Math.max(2, n * 0.4)) style.push(`Ta dame sort avant le coup 7 dans ${tot} parties sur ${n}.`);
   const ech = moy(R.map((r) => r.echanges / Math.max(1, r.n) * 40));
   style.push(ech >= 6.5 ? 'Tu simplifies volontiers : beaucoup de pièces échangées. Ce style demande de bonnes finales.' : ech <= 4 ? 'Tu gardes la tension : peu de pièces échangées. Ce style demande une tactique solide.' : "Tu échanges les pièces ni plus ni moins qu'il ne faut pour en faire un trait de style.");
+  if (cadeaux[0] >= 5) style.push(`Quand l'adversaire laisse une pièce en prise, tu en profites ${cadeaux[1]} fois sur ${cadeaux[0]}.`);
   const sac = R.reduce((s, r) => s + (r.classes.brillant ?? 0), 0);
   if (sac) style.push(`Tu as trouvé ${pl(sac, 'sacrifice juste', 'sacrifices justes')}.`);
   const sauvees = finies.filter((p) => p.resume.min <= 12 && p.resume.res > 0).length, perdantes = finies.filter((p) => p.resume.min <= 12).length;
@@ -142,7 +160,7 @@ export function profiler(parties) {
     const t = [...L].sort((a, b) => (a.date ?? '') < (b.date ?? '') ? -1 : 1).map((p) => p.resume.prec).filter((x) => x !== null), m = Math.floor(t.length / 2);
     tendance = { avant: moy(t.slice(0, m)), apres: moy(t.slice(m)) };
   }
-  return { n, conseils: conseils.sort((a, b) => b.cout - a.cout).slice(0, 3), style, phases, ouvertures, tendance };
+  return { n, conseils: conseils.sort((a, b) => b.cout - a.cout).slice(0, 4), style, phases, ouvertures, tendance };
 }
 
 const compter = (l) => Object.entries(l.reduce((o, x) => ((o[x] = (o[x] ?? 0) + 1), o), {})).sort((a, b) => b[1] - a[1]);

@@ -7,6 +7,8 @@ import { resumer, profiler, resultat } from './profil.js';
 import { LEXIQUE } from './lexique.js';
 import { Echiquier } from './echiquier.js';
 import * as Mem from './stockage.js';
+import { CELEBRES } from './cours.js';
+import { creerEcole, lesCelebres, depliee, exerciceDe } from './ecole.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const ech = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -17,15 +19,6 @@ const pct = (x) => (x === null || x === undefined ? '…' : `${Math.round(x)}\u0
 const numero = (m) => m.before.split(' ')[5] + (m.color === 'w' ? '. ' : '... ');
 const camp = (c) => (c === 'w' ? 'Blancs' : 'Noirs');
 
-const EXEMPLE = `[Event "Opéra de Paris"]
-[Site "Paris"]
-[Date "1858.??.??"]
-[White "Paul Morphy"]
-[Black "Duc de Brunswick et comte Isouard"]
-[Result "1-0"]
-
-1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
-
 /* ================= état ================= */
 
 const E = { vue: 'accueil', p: null, ply: 0, onglet: 'bilan', ligne: null, exo: null, sens: 'w', etat: '' };
@@ -33,7 +26,7 @@ const cache = new Map(); // parties déjà lues, par identifiant
 const evals = new Map(); // positions explorées à la main
 let minuterie = null;
 
-const table = new Echiquier($('#echiquier'), { coupsDe: coupsJouables, surCoup: joue });
+const table = new Echiquier($('#echiquier'), { coupsDe: coupsJouables, surCoup: joue, surCase: (c) => E.vue === 'lecon' && Ecole.surCase(c) });
 const mini = new Echiquier($('#mini'), { fixe: true });
 
 /* ================= moteur ================= */
@@ -59,9 +52,9 @@ function empreinte(tetes, coups) {
 
 function preparer(pgn, rec) {
   const lu = lirePartie(pgn);
-  const p = { ...lu, pgn, id: rec?.id ?? empreinte(lu.tetes, lu.coups), lignes: rec?.lignes ?? [], notes: [], fiches: [], causes: [], fini: !!rec?.lignes, profondeur: rec?.profondeur, exos: rec?.exos ?? {}, exemple: pgn === EXEMPLE };
+  const p = { ...lu, pgn, id: rec?.id ?? empreinte(lu.tetes, lu.coups), lignes: rec?.lignes ?? [], notes: [], fiches: [], causes: [], fini: !!rec?.lignes, profondeur: rec?.profondeur, exos: rec?.exos ?? {}, celebre: rec?.celebre };
   const moi = Mem.reglages.pseudo?.toLowerCase();
-  p.cote = p.exemple ? 'w' : rec?.cote ?? (moi && lu.tetes.White?.toLowerCase() === moi ? 'w' : moi && lu.tetes.Black?.toLowerCase() === moi ? 'b' : null);
+  p.cote = p.celebre ? null : rec?.cote ?? (moi && lu.tetes.White?.toLowerCase() === moi ? 'w' : moi && lu.tetes.Black?.toLowerCase() === moi ? 'b' : null);
   if (p.fini) conclure(p);
   cache.set(p.id, p);
   return p;
@@ -79,13 +72,24 @@ function conclure(p) {
 }
 
 function enregistrer(p, vue = Date.now()) {
-  if (p.exemple || !p.fini) return;
+  if (p.celebre || !p.fini) return;
   const t = p.tetes;
   Mem.garder({
     id: p.id, pgn: p.pgn, cote: p.cote, profondeur: p.profondeur, lignes: p.lignes, exos: p.exos, vue, date: (t.UTCDate ?? t.Date ?? '').replace(/\./g, '-'),
     blancs: t.White, noirs: t.Black, res: t.Result, prec: p.prec, resume: p.cote ? resumer(p, p.fiches, p.cote) : null,
   });
 }
+
+// L'écran reste allumé tant qu'une analyse tourne, si le téléphone l'accepte.
+let calculs = 0, eveil = null;
+async function eveiller(d) {
+  calculs += d;
+  try {
+    if (calculs > 0 && !document.hidden) eveil ??= await navigator.wakeLock?.request('screen');
+    if (calculs <= 0 && eveil) { const w = eveil; eveil = null; await w.release(); }
+  } catch { eveil = null; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && calculs > 0) { eveil = null; eveiller(0); } });
 
 async function analyser(p, groupe = p.id, suivi) {
   p.profondeur = +(Mem.reglages.profondeur ?? 15);
@@ -94,6 +98,7 @@ async function analyser(p, groupe = p.id, suivi) {
   p.fait = 0;
   try { await moteurPret(dire); } catch (e) { p.panne = e.message; if (E.p === p) panneau(); return; }
   dire('');
+  eveiller(1);
   await Promise.all(fens.map(async (f, i) => {
     if (!p.lignes[i]) {
       const f0 = fin(f);
@@ -106,14 +111,20 @@ async function analyser(p, groupe = p.id, suivi) {
     progres(p);
     if (E.onglet === 'coup' && !E.ligne && (i === E.ply || i === E.ply - 1)) montrer();
   }));
+  eveiller(-1);
   conclure(p);
   enregistrer(p);
   if (E.p === p && E.vue === 'analyse') { montrer(); }
 }
 
+function ouvrirCelebre(nom) {
+  const c = lesCelebres().find((x) => x.id === nom), id = 'celebre:' + nom;
+  ouvrir(cache.get(id) ?? preparer(c.pgn, { id, celebre: nom, lignes: depliee(c.l), profondeur: c.prof }), { onglet: 'bilan' });
+}
+
 function ouvrir(p, { ply = 0, onglet = p.fini ? 'coup' : 'bilan' } = {}) {
   if (E.p && E.p !== p && !E.p.fini) { equipe.annuler(E.p.id); cache.delete(E.p.id); }
-  Object.assign(E, { p, ply, onglet, ligne: null, exo: null, sens: p.cote ?? 'w' });
+  Object.assign(E, { p, ply, onglet, ligne: null, exo: null, sens: p.cote ?? (p.celebre && p.tetes.Result === '0-1' ? 'b' : 'w') });
   vue('analyse');
   montrer();
   scrollTo(0, 0);
@@ -204,7 +215,7 @@ function listerChoix() {
   const moi = Mem.reglages.pseudo?.toLowerCase(), el = $('#choix');
   el.hidden = false;
   const reste = moi ? aFaire().length : 0;
-  el.innerHTML = `<h2>${choix.length} parties trouvées</h2>${reste > 1 ? `<div id="serie"><p>${T('Touche une partie pour la relire, ou analyse les plus récentes à la suite pour remplir ton profil.')}</p><div class="rangee">${[5, 10].filter((n, k) => !k || reste > 5).map((n) => `<button type="button" data-serie="${n}">Analyser ${reste < n ? `les ${reste}` : `les ${n} dernières`}</button>`).join('')}</div></div>` : ''}<ul class="liste">${choix.slice(0, vus).map((g, i) => {
+  el.innerHTML = `<h2>${choix.length} parties trouvées</h2>${reste > 1 ? `<div id="serie"><p>${T('Touche une partie pour la relire, ou analyse les plus récentes à la suite pour remplir ton profil.')}</p><div class="rangee">${[5, 10, ...(reste > 10 && reste <= 60 ? [reste] : [])].filter((n, k) => !k || reste > 5).map((n) => `<button type="button" data-serie="${n}">Analyser ${reste <= n ? `les ${reste}` : `les ${n} dernières`}</button>`).join('')}</div></div>` : ''}<ul class="liste">${choix.slice(0, vus).map((g, i) => {
     const b = tete(g, 'White'), n = tete(g, 'Black'), c = moi === b.toLowerCase() ? 'w' : moi === n.toLowerCase() ? 'b' : null;
     return rang(`data-choix="${i}"`, c ? `contre ${c === 'w' ? n : b}` : `${b} contre ${n}`, issue(tete(g, 'Result'), c), `${dateFr(tete(g, 'UTCDate') || tete(g, 'Date'))}${cadence(tete(g, 'TimeControl')) ? ', ' + cadence(tete(g, 'TimeControl')) : ''}`, connue(g) ? 'déjà analysée' : c ? camp(c) : '');
   }).join('')}</ul>${choix.length > vus ? '<div class="rangee"><button type="button" data-a="plus">Afficher plus de parties</button></div>' : ''}`;
@@ -235,16 +246,20 @@ function vue(v) {
   E.vue = v;
   document.body.dataset.vue = v;
   $('#accueil').hidden = v !== 'accueil';
-  $('#table').hidden = v === 'accueil';
+  $('#cours').hidden = v !== 'cours';
+  $('#table').hidden = v === 'accueil' || v === 'cours';
 }
 
-const exosDe = (r) => (r.resume?.erreurs ?? []).filter((e) => e.perte >= 10 && !(r.exos?.[e.i] > 0)).map((e) => ({ id: r.id, i: e.i, perte: e.perte, san: e.san, no: e.no }));
+const exosDe = (r) => (r.resume?.erreurs ?? []).filter((e) => (e.perte >= 10 || e.cause === 'mat-rate') && !(r.exos?.[e.i] > 0)).map((e) => ({ id: r.id, i: e.i, perte: e.perte, san: e.san, no: e.no }));
 const tousExos = () => Mem.lister().slice(0, 40).flatMap(exosDe);
 
-function accueil() {
+function rangerTable() {
   stopper();
   if (E.p && !E.p.fini) { equipe.annuler(E.p.id); cache.delete(E.p.id); }
   Object.assign(E, { p: null, ligne: null, exo: null });
+}
+function accueil() {
+  rangerTable();
   vue('accueil');
   const L = Mem.lister(), exos = tousExos();
   $('#profondeur').value = Mem.reglages.profondeur ?? 15;
@@ -258,10 +273,10 @@ function accueil() {
     $('#legende').textContent = typo(`À toi : trouve mieux que ${numero(m)}${sanFr(m.san)}`);
     $('#vitrine').dataset.a = 'exos';
   } else {
-    const g = lirePartie(EXEMPLE);
+    const g = lirePartie(lesCelebres()[0].pgn);
     mini.orienter('w');
     mini.poser(g.coups[30].before, {});
-    $('#legende').textContent = typo('Paris, 1858 : Morphy mate en 2 coups. Voir cette partie analysée');
+    $('#legende').textContent = typo('Paris, 1858 : Morphy mate en 2 coups. Voir la partie analysée');
     $('#vitrine').dataset.a = 'exemple';
   }
 
@@ -270,6 +285,7 @@ function accueil() {
     return rang(`data-partie="${ech(r.id)}"`, c ? `contre ${c === 'w' ? r.noirs : r.blancs}` : `${r.blancs} contre ${r.noirs}`, issue(r.res, c), `${dateFr(r.date)}${r.resume?.ouv ? ', ' + r.resume.ouv[1].split(' : ')[0] : ''}`, c && r.prec ? `${pct(r.prec[c])} de précision` : '', `<button type="button" class="oter" data-oter="${ech(r.id)}" aria-label="Supprimer cette partie">×</button>`);
   }).join('')}</ul><div class="rangee"><button type="button" data-a="copier">Copier une sauvegarde</button></div><p id="copie" class="petit" role="status"></p>` : '';
   if (!Mem.durable) $('#parties').insertAdjacentHTML('beforeend', `<p class="erreur">${T("Cette app n'enregistre rien : tes parties disparaîtront à la fermeture. Copie une sauvegarde avant de quitter.")}</p>`);
+  $('#apprendre').innerHTML = Ecole.resume();
   profil(L);
 }
 
@@ -284,15 +300,18 @@ async function copierSauvegarde() {
 }
 
 function profil(L) {
-  const el = $('#faiblesses'), P = profiler(L);
+  // Les résumés d'une version précédente n'ont pas toutes les mesures : on les refait une fois.
+  for (const r of L) if (r.resume && r.resume.v !== 2) { const p = partieDe(r.id); if (p?.fini && p.cote) enregistrer(p, r.vue); }
+  const el = $('#faiblesses'), P = profiler(Mem.lister());
   el.hidden = !P.n;
   if (!P.n) return;
   const nb = tousExos().length;
   const bouton = nb ? `<div class="rangee"><button type="button" class="plein" data-a="exos">${nb > 1 ? `S'entraîner sur mes ${nb} erreurs` : "S'entraîner sur mon erreur"}</button></div>` : '';
   if (P.manque) { el.innerHTML = `<h2>Ton profil de joueur</h2><p>${T(`Encore ${P.manque} partie${P.manque > 1 ? 's' : ''} à analyser pour voir ce qui revient d'une partie à l'autre : erreurs répétées, phase fragile, style.`)}</p>${bouton}`; return; }
+  const bExo = (c) => { const x = exerciceDe(c); return x ? `<button type="button" class="plein" data-ecole="${x.cible}">${T(`Exercice : ${x.nom}`)}</button>` : ''; };
   const noms = { ouverture: 'Ouverture', milieu: 'Milieu', finale: 'Finale' };
   el.innerHTML = `<h2>Ton profil sur ${P.n} parties</h2><div class="profil">
-    ${P.conseils.length ? `<ol class="conseils">${P.conseils.map((c) => `<li><h3>${T(c.titre)}</h3><p class="preuve">${T(c.preuve)}.</p><p>${T(c.conseil)}</p>${c.erreurs.length ? `<div class="voir">${c.erreurs.slice(0, 3).map((e) => `<button type="button" data-partie="${ech(e.id)}" data-ply="${e.i + 1}">${T(`Voir ${e.no}${partieDe(e.id)?.coups[e.i].color === 'b' ? '...' : '.'} ${e.san}`)}</button>`).join('')}</div>` : ''}</li>`).join('')}</ol>` : `<p>${T("Aucune erreur ne se répète assez pour en faire un défaut. Continue d'ajouter des parties.")}</p>`}
+    ${P.conseils.length ? `<ol class="conseils">${P.conseils.map((c) => `<li><h3>${T(c.titre)}</h3><p class="preuve">${T(c.preuve)}.</p><p>${T(c.conseil)}</p>${c.erreurs.length ? `<div class="voir">${c.erreurs.slice(0, 3).map((e) => `<button type="button" data-partie="${ech(e.id)}" data-ply="${e.i + 1}">${T(`Voir ${e.no}${partieDe(e.id)?.coups[e.i].color === 'b' ? '...' : '.'} ${e.san}`)}</button>`).join('')}${bExo(c)}</div>` : ''}</li>`).join('')}</ol>` : `<p>${T("Aucune erreur ne se répète assez pour en faire un défaut. Continue d'ajouter des parties.")}</p>`}
     ${bouton}
     <div class="deux">
       <div><h3>Ta façon de jouer</h3><ul class="constats">${P.style.map((s) => `<li>${T(s)}</li>`).join('')}${P.tendance ? `<li>${T(tendance(P.tendance))}</li>` : ''}</ul></div>
@@ -455,20 +474,21 @@ function bilan(p) {
   const W = compte('w'), B = compte('b'), cote = p.cote;
   const nom = (c) => (cote === c ? 'Toi' : (c === 'w' ? t.White : t.Black) || camp(c));
   const lec = cote && lecons(p, cote), cles = momentsCles(p.notes, p.coups, cote ?? undefined);
-  const nbExos = cote ? p.notes.filter((n, i) => n && p.coups[i].color === cote && n.perte >= 10).length : 0;
+  const nbExos = cote ? p.notes.filter((n, i) => n && p.coups[i].color === cote && (n.perte >= 10 || p.causes[i] === 'mat-rate')).length : 0;
   let ouv = null; for (const m of p.coups) ouv = Ouv.nomDe(m.after) ?? ouv;
   const saut = (l) => (l?.length ? `<button type="button" class="saut" data-ply="${l[0] + 1}" data-suite="${l.map((x) => x + 1).join(' ')}">${l.length}</button>` : '0');
-  return `${ouv ? `<p>${T(`${ouv.fr} (${ouv.eco})`)}${t.Termination ? `. ${T(issue(t.Result, cote))}${cote ? '' : ''}, ${p.coups.length} demi-coups.` : '.'}</p>` : ''}
+  const note = p.celebre && CELEBRES[p.celebre];
+  return `${note ? `<div class="bloc"><h2>${T(note[0])}</h2><p>${T(note[1])}</p><p class="petit">${T(`${t.Site}, ${t.Date.slice(0, 4)}. ${t.Result === '1-0' ? 'Les Blancs gagnent' : 'Les Noirs gagnent'}.`)}</p></div>` : ''}${ouv ? `<p>${T(`${ouv.fr} (${ouv.eco})`)}${t.Termination ? `. ${T(issue(t.Result, cote))}${cote ? '' : ''}, ${p.coups.length} demi-coups.` : '.'}</p>` : ''}
     <div class="scores"><div><b>${pct(p.prec.w)}</b><span>${T(nom('w'))}, Blancs</span></div><div><b>${pct(p.prec.b)}</b><span>${T(nom('b'))}, Noirs</span></div></div>
     <svg id="graphe" role="img" aria-label="Évaluation au fil de la partie"></svg>
-    ${cote ? '' : `<div class="bloc"><h3>De quel côté jouais-tu ?</h3><div class="rangee"><button type="button" data-cote="w">${T(t.White || 'Blancs')}</button><button type="button" data-cote="b">${T(t.Black || 'Noirs')}</button></div></div>`.replace(' ?', '\u00a0?')}
+    ${cote || p.celebre ? '' : `<div class="bloc"><h3>De quel côté jouais-tu ?</h3><div class="rangee"><button type="button" data-cote="w">${T(t.White || 'Blancs')}</button><button type="button" data-cote="b">${T(t.Black || 'Noirs')}</button></div></div>`.replace(' ?', '\u00a0?')}
     ${nbExos ? `<div class="rangee"><button type="button" class="plein" data-a="exos-partie">${nbExos > 1 ? `Rejouer mes ${nbExos} erreurs` : 'Rejouer mon erreur'}</button></div>` : ''}
     ${lec?.causes.length ? `<div><h2>${T('Ce que cette partie t’a coûté')}</h2>${lec.causes.slice(0, 3).map((c) => `<div class="bloc" style="margin-top:10px"><h3>${T(CAUSES[c.id].nom)}, ${c.n} fois</h3><p>${T(CAUSES[c.id].conseil)}</p><div class="voir">${c.plys.slice(0, 4).map((i) => `<button type="button" data-ply="${i + 1}">${numero(p.coups[i])}${sanFr(p.coups[i].san)}</button>`).join('')}</div></div>`).join('')}${lec.vite >= 2 ? `<p style="margin-top:10px">${T(`${lec.vite} de ces erreurs ont été jouées en moins de 5 secondes.`)}</p>` : ''}</div>` : cote ? `<p>${T('Aucune erreur notable de ton côté.')}</p>` : ''}
     ${cles.length ? `<div><h2>Moments clés</h2><ul class="moments" style="margin-top:8px">${cles.map((i) => `<li><button type="button" data-ply="${i + 1}">${signe(p.notes[i].classe)}<b>${numero(p.coups[i])}${sanFr(p.coups[i].san)}</b><small>${T(fiche(p, i).paras[0] ?? '')}</small></button></li>`).join('')}</ul></div>` : ''}
     ${lec ? `<div><h2>Précision par phase</h2><div class="phases" style="margin-top:8px">${Object.entries({ ouverture: 'Ouverture', milieu: 'Milieu', finale: 'Finale' }).filter(([k]) => lec.phases[k].n).map(([k, l]) => `<div><span>${l}</span><span class="barre"><i style="width:${lec.phases[k].moy}%"></i></span><span>${pct(lec.phases[k].moy)}</span></div>`).join('')}</div></div>` : ''}
     <div><h2>Qualité des coups</h2><table><thead><tr><th></th><th>Blancs</th><th>Noirs</th></tr></thead><tbody>${Object.entries(CLASSES).filter(([k]) => W[k] || B[k]).map(([k, v]) => `<tr><th scope="row" title="${ech(v.aide)}">${signe(k)}<span>${v.nom}</span></th><td>${saut(W[k])}</td><td>${saut(B[k])}</td></tr>`).join('')}</tbody></table></div>
     <p class="petit">${T(`Analyse à la profondeur ${p.profondeur}. La précision suit la formule de Lichess : elle ne tombe pas pile sur celle de chess.com.`)}</p>
-    ${cote && !p.exemple ? `<p class="petit">Tu jouais les ${camp(cote)}. <button type="button" class="saut" data-cote="${cote === 'w' ? 'b' : 'w'}">Changer</button></p>` : ''}`;
+    ${cote ? `<p class="petit">Tu jouais les ${camp(cote)}. <button type="button" class="saut" data-cote="${cote === 'w' ? 'b' : 'w'}">Changer</button></p>` : ''}`;
 }
 
 /* ================= navigation et variantes ================= */
@@ -494,8 +514,8 @@ function pas(d) {
 }
 
 function coupsJouables(c) {
-  if (E.vue === 'entrainement' ? E.exo?.etat !== 'attente' : E.vue !== 'analyse') return [];
-  const fen = E.vue === 'entrainement' ? E.exo.fen : table.fenVoulu;
+  if (E.vue === 'lecon') { if (!Ecole.fen()) return []; } else if (E.vue === 'entrainement' ? E.exo?.etat !== 'attente' : E.vue !== 'analyse') return [];
+  const fen = E.vue === 'lecon' ? Ecole.fen() : E.vue === 'entrainement' ? E.exo.fen : table.fenVoulu;
   if (!fen) return [];
   if (table.memo?.fen !== fen) {
     const l = {}; for (const m of new Chess(fen).moves({ verbose: true })) (l[m.from] ??= []).push(m);
@@ -508,6 +528,7 @@ const poser0 = table.poser.bind(table);
 table.poser = (fen, deco) => { table.fenVoulu = fen; poser0(fen, deco); };
 
 function joue({ from, to, promotion }) {
+  if (E.vue === 'lecon') return Ecole.joue({ from, to, promotion });
   if (E.vue === 'entrainement') return repondre({ from, to, promotion });
   stopper();
   const fen = table.fenVoulu, m = new Chess(fen).move({ from, to, promotion });
@@ -587,7 +608,7 @@ function poserExo() {
     $('#panneau').innerHTML = `<h2>${X.bons} trouvé${X.bons > 1 ? 's' : ''} sur ${X.q.length}</h2><p>${T(X.bons === X.q.length ? 'Tu as corrigé toutes ces erreurs.' : 'Les positions passées, montrées ou trouvées avec un indice reviendront à la prochaine série.')}</p><div class="rangee"><button type="button" class="plein" data-a="quitter">Terminer</button></div>`;
     return;
   }
-  const { id, i } = X.q[X.k], p = E.exemple?.id === id ? E.exemple : partieDe(id);
+  const { id, i } = X.q[X.k], p = partieDe(id);
   if (!p) { X.k++; return poserExo(); }
   E.p = p; E.ply = i; E.ligne = null;
   Object.assign(X, { p, i, m: p.coups[i], fen: p.coups[i].before, etat: 'attente', aide: 0 });
@@ -631,11 +652,12 @@ async function repondre({ from, to, promotion }) {
     }
   }
   const perte = pour(L[0], c) - pour(e, c);
-  if (perte < 5) return reussir(m, perte);
+  const mat1 = Math.abs(L[0].mat) === 1 && !m.san.endsWith('#'); // seul un mat remplace un mat en un coup
+  if (perte < 5 && !mat1) return reussir(m, perte);
   const r = rep?.pv?.length ? derouler(m.after, rep.pv, 4) : null;
   const mieux = p.notes[i].perte - perte > 5;
   setTimeout(() => { if (E.exo === X && X.m === p.coups[i] && X.etat === 'verif') remettre(); }, 900);
-  question(`<div class="bloc"><p><strong>${T(m.lan === X.m.lan ? "C'est le coup que tu avais joué." : mieux ? `${sanFr(m.san)} est mieux que dans la partie, mais il y a plus fort.` : `${sanFr(m.san)} ne résout pas le problème.`)}</strong>${r?.coups.length ? ' ' + T(`L'adversaire répond ${sanFr(r.coups[0].san)}.`) : ''}</p></div>`);
+  question(`<div class="bloc"><p><strong>${T(m.lan === X.m.lan ? "C'est le coup que tu avais joué." : mat1 ? `${sanFr(m.san)} garde l'avantage, mais il y a mat tout de suite.` : mieux ? `${sanFr(m.san)} est mieux que dans la partie, mais il y a plus fort.` : `${sanFr(m.san)} ne résout pas le problème.`)}</strong>${r?.coups.length ? ' ' + T(`L'adversaire répond ${sanFr(r.coups[0].san)}.`) : ''}</p></div>`);
 }
 function reussir(m, perte) {
   const X = E.exo, f = fiche(X.p, X.i);
@@ -661,16 +683,18 @@ function noterExo(ok) {
 
 /* ================= commandes ================= */
 
+const Ecole = creerEcole({ $, T, table, vue: (v) => { if (E.p || E.exo) rangerTable(); vue(v); }, accueil, equipe, moteurPret, rang, ouvrirCelebre });
+
 const ACTIONS = {
-  accueil, debut: () => (E.ligne ? (stopper(), E.ligne.i = 0, montrerLigne()) : aller(0)), avant: () => pas(-1), apres: () => pas(1),
+  accueil, remonter: () => (E.vue === 'lecon' ? Ecole.remonter() : E.p?.celebre ? Ecole.ouvrir('celebres') : accueil()), debut: () => (E.ligne ? (stopper(), E.ligne.i = 0, montrerLigne()) : aller(0)), avant: () => pas(-1), apres: () => pas(1),
   moment: () => { if (E.ligne) return aller(E.ply); const x = prochainMoment(); if (x) { E.onglet = 'coup'; aller(x); } },
   retour: () => aller(E.ply),
-  tourner: () => { E.sens = E.sens === 'w' ? 'b' : 'w'; table.orienter(E.sens); joueurs(); },
+  tourner: () => { if (E.vue === 'lecon') return table.orienter(table.sens === 'w' ? 'b' : 'w'); E.sens = E.sens === 'w' ? 'b' : 'w'; table.orienter(E.sens); joueurs(); },
   'voir-mieux': () => { const f = fiche(E.p, E.ply - 1).mieux; lireLigne(f.fen, f.uci, `La bonne suite : ${f.san}`); },
   'voir-suite': () => { const f = fiche(E.p, E.ply - 1).suite; lireLigne(f.fen, f.uci, `Après ${sanFr(E.p.coups[E.ply - 1].san)}`); },
-  exemple: () => ouvrir(cache.get(E.exemple?.id) ?? (E.exemple = preparer(EXEMPLE)), { ply: 0 }),
+  exemple: () => ouvrirCelebre('opera'),
   exos: () => entrainer(tousExos().slice(0, 10), 'accueil'),
-  'exos-partie': () => { const p = E.p; entrainer(p.notes.flatMap((n, i) => (n && p.coups[i].color === p.cote && n.perte >= 10 ? [{ id: p.id, i }] : [])), p); },
+  'exos-partie': () => { const p = E.p; entrainer(p.notes.flatMap((n, i) => (n && p.coups[i].color === p.cote && (n.perte >= 10 || p.causes[i] === 'mat-rate') ? [{ id: p.id, i }] : [])), p); },
   indice: () => { E.exo.aide++; E.exo.vue = E.exo.aide > 1; if (E.exo.etat !== 'verif') remettre(); question(); },
   solution, passer: () => { E.exo.k++; E.exo.vue = false; poserExo(); }, 'exo-suivant': () => { E.exo.k++; E.exo.vue = false; poserExo(); },
   quitter: () => { const r = E.exo.retour; E.exo = null; if (r === 'accueil') accueil(); else ouvrir(r, { ply: 0, onglet: 'bilan' }); },
@@ -683,7 +707,11 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   if (b.id === 'graphe') { const r = b.getBoundingClientRect(); aller(Math.round((e.clientX - r.left) / r.width * E.p.coups.length)); return; }
   const d = b.dataset;
+  if (E.vue === 'lecon' && ['debut', 'avant', 'apres', 'moment'].includes(d.a)) return Ecole.nav(d.a);
   if (d.a) return ACTIONS[d.a]?.();
+  if (d.ecole) return Ecole.ouvrir(d.ecole);
+  if (d.lecon) return Ecole.commande(d.lecon);
+  if (d.vers) return Ecole.vers(+d.vers);
   if (d.o) { stopper(); if (E.ligne) equipe.annuler('essai'); const L = E.ligne; E.ligne = null; E.onglet = d.o; return L ? montrer() : panneau(); }
   if (d.serie) return serie(+d.serie);
   if (d.choix) return lancer(choix[+d.choix]);
@@ -706,9 +734,9 @@ $('#fichier').addEventListener('change', async (e) => { const f = e.target.files
 $('#profondeur').addEventListener('change', (e) => Mem.regler('profondeur', +e.target.value));
 $('#chesscom').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pseudo').value.trim(); if (v) chesscom(v); });
 document.addEventListener('keydown', (e) => {
-  if (E.vue !== 'analyse' || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!['analyse', 'lecon'].includes(E.vue) || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const a = { ArrowLeft: 'avant', ArrowRight: 'apres', ArrowDown: 'moment', Home: 'debut', f: 'tourner' }[e.key];
-  if (a) { e.preventDefault(); if (!$(`#nav [data-a=${a}]`)?.disabled) ACTIONS[a](); }
+  if (a) { e.preventDefault(); const b = $(`#nav [data-a=${a}]`); if (b.offsetParent && !b.disabled) b.click(); }
 });
 
 /* ================= démarrage ================= */
@@ -726,4 +754,4 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }).then(() => dire('Page enregistrée sur cet appareil : elle s’ouvre sans réseau.')).catch(rate);
   navigator.storage?.persist?.().catch(() => {});
 }
-if (location.hash === '#test') window.__e = { E, Mem, importer, preparer, analyser, ouvrir, profiler };
+if (location.hash === '#test') window.__e = { E, Mem, importer, preparer, analyser, ouvrir, profiler, Ecole, table };

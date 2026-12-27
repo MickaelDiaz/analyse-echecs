@@ -21,7 +21,7 @@
 }
 :root[data-theme=light] { color-scheme: light }
 :root[data-theme=dark] { color-scheme: dark }
-[data-vue=entrainement] {
+[data-vue=entrainement], [data-vue=cours], [data-vue=lecon] {
   --fond: light-dark(#FBE7A1, #37300F);
   --feuille: light-dark(#FFF7D9, #494018);
   --filet: light-dark(#D9BC55, #75682F);
@@ -98,6 +98,13 @@ button.oter { border: 0; background: none; color: var(--encre-2); min-width: 44p
 .constats { padding-left: 1.1em; display: grid; gap: 6px }
 #serie { margin-bottom: 18px } .profil { display: grid; gap: 28px } .profil td:not(:first-child), .profil th:not(:first-child) { width: 4.7em }
 
+/* ---------- école ---------- */
+#cours .bandeau { padding-block: calc(8px + env(safe-area-inset-top)) 22px } #cours .bandeau .icone { margin-left: -12px } #cours .bandeau .intro { margin-bottom: 0 }
+#cours .bandeau .icone:hover { border: 0; color: #fff }
+.methode { display: grid; gap: 8px; max-width: 68ch } details .methode { padding-bottom: 8px }
+.fil { display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; font-variant-numeric: tabular-nums } .fil > span { white-space: nowrap; margin-right: 8px } .fil .no { color: var(--encre-2) }
+.fil button { border: 0; background: none; min-height: 40px; padding: 4px 6px } .fil button[aria-current=true] { background: var(--action); color: var(--sur-action); font-weight: 600 }
+
 /* ---------- table d'analyse ---------- */
 #table { --c: min(100vw, calc(100dvh - 332px)); min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto }
 .gauche { background: var(--bleu); color: var(--sur-bleu); padding-top: env(safe-area-inset-top) }
@@ -149,8 +156,8 @@ svg { display: block }
 .onglets { display: flex; gap: 20px; border-bottom: 1px solid var(--filet); margin-bottom: 12px }
 .onglets button { border: 0; background: none; border-radius: 0; padding: 0; min-height: 42px; color: var(--encre-2); border-bottom: 3px solid transparent }
 .onglets button[aria-selected=true] { color: var(--encre); font-weight: 600; border-bottom-color: var(--encre) }
-[data-vue=entrainement] .onglets { display: none }
-[data-vue=entrainement] .droite { padding-top: 14px }
+:is([data-vue=entrainement], [data-vue=lecon]) .onglets { display: none }
+:is([data-vue=entrainement], [data-vue=lecon]) .droite { padding-top: 14px }
 
 #panneau { display: grid; gap: 14px; align-content: start }
 .verdict { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 10px; align-items: center }
@@ -202,7 +209,8 @@ button.saut { min-height: 40px; min-width: 44px; padding: 2px 0; text-align: rig
 #nav button { border: 0; border-radius: 0; background: transparent; color: var(--sur-bleu); min-height: 54px; display: grid; place-items: center; padding: 0 4px; line-height: 1.15; font-size: .875rem }
 #nav button.fort { background: #F8DCE1; color: #1B2352 }
 #nav button:disabled { opacity: .35 }
-[data-vue=entrainement] #nav { display: none }
+[data-vue=entrainement] #nav, [data-vue=lecon]:not([data-lire]) #nav { display: none }
+[data-vue=lecon] #jauge { display: none }
 
 @media (hover: hover) { #nav button:hover:not(:disabled) { text-decoration: underline; background: #FFFFFF1F } #nav button.fort:hover:not(:disabled) { background: #fff } }
 @media (min-width: 900px) {

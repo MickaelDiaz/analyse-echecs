@@ -26,7 +26,7 @@ export default async ({ js, photo, clic, attendre, dodo }) => {
   await jouer(await js(`${X}.m.lan`)); await dodo(200); console.log('mauvais :', await js("document.querySelector('#panneau .bloc strong, #panneau .bloc')?.textContent")); await dodo(1000);
   await jouer(await js(`${X}.p.lignes[${X}.i][0].pv[0]`)); await dodo(300); console.log('bon :', await js("document.querySelector('#panneau h2').textContent"), await js(`JSON.stringify(${X}.p.exos)`)); await photo('17-reussi');
   await clic('[data-a=exo-suivant]'); await dodo(600); if (await js("!!document.querySelector('[data-a=solution]')")) { await clic('[data-a=solution]'); await dodo(200); } await photo('18-solution');
-  await clic('[data-a=quitter]'); await clic('[data-a=accueil]'); await dodo(300); await photo('19-accueil', true);
-  await js('location.reload()'); await dodo(1500); await attendre("document.querySelector('.ligne-partie')"); await clic('.ligne-partie'); await dodo(300);
+  await clic('[data-a=quitter]'); await clic('[data-a=remonter]'); await dodo(300); await photo('19-accueil', true);
+  await js('location.reload()'); await dodo(1500); await attendre("document.querySelector('#parties .ligne-partie')"); await clic('#parties .ligne-partie'); await dodo(300);
   console.log('partie retrouvée sans recalcul :', await js('window.__e.E.p.fini'), '| débordement :', await js('document.documentElement.scrollWidth > innerWidth'));
 };

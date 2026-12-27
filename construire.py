@@ -6,7 +6,7 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 SRC, DON = ICI / 'src', ICI / 'outils' / 'donnees'
-ORDRE = ['chess', 'regles', 'ouvertures', 'lexique', 'bilan', 'profil', 'moteur', 'pieces', 'echiquier', 'stockage', 'app']
+ORDRE = ['chess', 'regles', 'ouvertures', 'lexique', 'bilan', 'profil', 'moteur', 'pieces', 'echiquier', 'stockage', 'cours', 'ecole', 'app']
 b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
 
 def module(nom):
@@ -34,6 +34,7 @@ page = (SRC / 'index.html').read_text('utf8')
 page = page.replace('<!-- STYLE -->', f'<link rel="icon" href="data:image/png;base64,{b64(SRC / "icone.png")}">\n<style>\n{polices}{(SRC / "style.css").read_text("utf8")}</style>')
 page = page.replace('<!-- SCRIPTS -->', '\n'.join([
     f'<script type="application/json" id="table-ouvertures">{(SRC / "js" / "ouvertures.json").read_text("utf8").replace("<", chr(92) + "u003c")}</script>',
+    *(f'<script type="application/json" id="{n}">{(SRC / "js" / f"{n}.json").read_text("utf8").replace("<", chr(92) + "u003c")}</script>' for n in ('exercices', 'celebres')),
     f'<script type="text/plain" id="moteur-js">{code_moteur}</script>',
     f'<script type="text/plain" id="moteur-wasm">{b64(moteur.with_suffix(".wasm"))}</script>',
     "<script>\n'use strict';\nconst M = {};\n" + sur('\n'.join(module(n) for n in ORDRE)) + '\n</script>']))

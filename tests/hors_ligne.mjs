@@ -26,4 +26,5 @@ if (pseudo) { await js(`document.querySelector('#pseudo').value=${JSON.stringify
 srv.close(); srv.closeAllConnections(); await cdp('Page.navigate', { url: 'about:blank' }); await dodo(300);
 await cdp('Page.navigate', { url: url + '#test' }); await attendre("document.querySelector('#mini .piece')", 15000); console.log('ok   rouverte, serveur coupé');
 await js("document.querySelector('#chesscom').requestSubmit()"); await dodo(200);
-await js("document.querySelector('#vitrine').click()"); await attendre("document.querySelector('.scores')", 45000); console.log('ok   analyse complète hors ligne'); await fin(0);
+// Un PGN collé, pour que le moteur calcule vraiment (les parties célèbres sont analysées d'avance)
+await js("document.querySelector('#pgn').value='1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0';document.querySelector('#import').requestSubmit()"); await attendre("document.querySelector('.scores')", 45000); console.log('ok   analyse complète hors ligne'); await fin(0);

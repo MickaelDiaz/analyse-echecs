@@ -12,7 +12,7 @@ export const CLASSES = {
   livre: { nom: 'Théorie', signe: '≡', aide: "Un coup connu des livres d'ouvertures." },
   force: { nom: 'Forcé', signe: '□', aide: 'Le seul coup légal.' },
   imprecision: { nom: 'Imprécision', signe: '?!', aide: 'Il coûte entre 5 et 10 points de chances de gain.' },
-  manque: { nom: 'Occasion manquée', signe: '×', aide: "L'adversaire venait de se tromper et le coup n'en profite pas." },
+  manque: { nom: 'Occasion manquée', signe: '×', aide: "Une erreur adverse, ou un mat en un coup, dont ce coup ne profite pas." },
   erreur: { nom: 'Erreur', signe: '?', aide: 'Il coûte entre 10 et 20 points de chances de gain.' },
   gaffe: { nom: 'Gaffe', signe: '??', aide: 'Il coûte au moins 20 points de chances de gain.' },
 };
@@ -96,6 +96,7 @@ export function noter(coups, lignes, i) {
   const prec = i > 0 && lignes[i - 1]?.length ? pour(scoreDe(lignes[i - 1][0]), autre(c)) - pour(evBest, autre(c)) : 0;
   if (m.san.endsWith('#')) classe = 'meilleur';
   else if (legaux === 1) classe = 'force';
+  else if (perte < 20 && best.mat === (c === 'w' ? 1 : -1)) classe = 'manque'; // mat en un coup, pas joué
   else if (livre && perte < 10) classe = 'livre';
   else if (perte >= 10 && prec >= 10 && wApres >= 40) classe = 'manque';
   else if (perte >= 20) classe = 'gaffe';
@@ -231,7 +232,7 @@ export function expliquer(coups, lignes, notes, i) {
       if (v) { paras.push(`L'adversaire répond ${sanFr(riposte.san)}, qui ${v.txt}.`); tags.add(v.id); }
       if (!d.length && !v && !echange) paras.push(`Rien ne tombe tout de suite : la perte est positionnelle. On passe de « ${direEval(n.evAvant)} » à « ${direEval(n.evApres)} ».`);
     }
-    if (n.classe === 'manque') paras.unshift("L'adversaire venait de se tromper, ce coup le laisse s'en sortir.");
+    if (n.classe === 'manque' && cause !== 'mat-rate') paras.unshift("L'adversaire venait de se tromper, ce coup le laisse s'en sortir.");
   } else {
     if (n.wApres < 40) for (let k = siens.length; k--;) if (siens[k].id === 'sacrifice') siens.splice(k, 1);
     const d = decrire(siens, 3);

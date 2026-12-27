@@ -1,4 +1,4 @@
-"""Ouvre le fichier dans WebKit (la famille de Safari), à la taille d'un iPhone, et analyse l'exemple.
+"""Ouvre le fichier dans WebKit (la famille de Safari), à la taille d'un iPhone, et analyse une partie collée.
 Usage : python3 tests/webkit.py <capture.png>"""
 import json, sys, time
 from pathlib import Path
@@ -30,7 +30,7 @@ def attendre():
 def charge(v, ev):
     if ev == WebKit2.LoadEvent.FINISHED:
         print(f'chargé en {time.time() - t0:.1f} s')
-        js("document.querySelector('#vitrine').click();return 1", lambda _: GLib.timeout_add(500, attendre))
+        js("document.querySelector('#pgn').value='1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0';document.querySelector('#import').requestSubmit();return 1", lambda _: GLib.timeout_add(500, attendre))
 vue.connect('load-changed', charge)
 vue.connect('load-failed', lambda *a: (print('ÉCHEC chargement', a[3].message), Gtk.main_quit()))
 GLib.timeout_add_seconds(95, Gtk.main_quit)

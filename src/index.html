@@ -50,6 +50,7 @@
   <div class="large corps">
     <section id="choix" hidden></section>
     <section id="faiblesses" hidden></section>
+    <section id="apprendre"></section>
     <section id="parties"></section>
     <section>
       <h2>Copier une seule partie</h2>
@@ -62,15 +63,26 @@
     </section>
     <footer>
       <p id="hors-ligne" role="status" hidden></p>
-      <p>Moteur : <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 18</a> (GPLv3). Règles : chess.js (BSD). Ouvertures : lichess-org/chess-openings (CC0). Pièces : Colin M. L. Burnett (CC BY-SA 3.0, recolorées). Police : Libre Franklin (OFL). Page indépendante, sans lien avec chess.com. <a href="https://github.com/MickaelDiaz/analyse-echecs">Code source</a> (GPLv3).</p>
+      <p>Moteur : <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 18</a> (GPLv3). Règles : chess.js (BSD). Ouvertures et exercices : Lichess (CC0). Pièces : Colin M. L. Burnett (CC BY-SA 3.0, recolorées). Police : Libre Franklin (OFL). Page indépendante, sans lien avec chess.com. <a href="https://github.com/MickaelDiaz/analyse-echecs">Code source</a> (GPLv3).</p>
     </footer>
   </div>
+</main>
+
+<main id="cours" hidden>
+  <div class="bandeau">
+    <div class="large">
+      <button type="button" class="icone" id="cours-retour" data-ecole="accueil" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <h1></h1>
+      <p class="intro"></p>
+    </div>
+  </div>
+  <div class="large corps" id="cours-liste"></div>
 </main>
 
 <main id="table" hidden>
   <div class="gauche">
     <div class="joueur haut">
-      <button type="button" class="icone" data-a="accueil" aria-label="Retour à mes parties"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="icone" data-a="remonter" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <span id="j-haut"></span>
     </div>
     <div id="jauge" role="img"><i></i><b></b></div>
