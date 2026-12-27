@@ -1,6 +1,7 @@
 """Version hébergée dans WebKit (la famille de Safari) : mise en cache, liste chess.com, puis serveur coupé et réouverture.
-Usage : python3 tests/webkit_heberge.py <dossier de captures> [pseudo]"""
-import functools, http.server, json, shutil, sys, tempfile, threading, time
+Usage : python3 tests/webkit_heberge.py <dossier de captures> [pseudo]
+Avec URL=https://… : teste la page en ligne, réseau coupé par un proxy qui ne répond pas."""
+import functools, http.server, json, os, shutil, sys, tempfile, threading, time
 from pathlib import Path
 import gi
 gi.require_version('Gtk', '3.0'); gi.require_version('WebKit2', '4.1')
@@ -13,7 +14,7 @@ class Muet(http.server.SimpleHTTPRequestHandler):
     def log_message(self, *a): pass
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Muet, directory=str(tmp / 'site')))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
-url = f'http://localhost:{srv.server_port}/analyse-echecs/'
+url = os.environ.get('URL') or f'http://localhost:{srv.server_port}/analyse-echecs/'
 gest = WebKit2.WebsiteDataManager(base_data_directory=str(tmp / 'd'), base_cache_directory=str(tmp / 'c'))
 vue = WebKit2.WebView.new_with_context(WebKit2.WebContext.new_with_website_data_manager(gest))
 vue.get_settings().set_enable_write_console_messages_to_stdout(True)
@@ -44,8 +45,10 @@ def trois():
 def quatre(t): print('     chess.com :', t.replace('\n', ' | ')); GLib.timeout_add(1500, lambda: photo('wk-liste.png', couper))
 def couper():
     global etape
-    srv.shutdown(); srv.server_close(); etape = 'hors'; vue.load_uri('about:blank')
-def rouverte(_): print('ok   rouverte, serveur coupé'); js("document.querySelector('#vitrine').click();return 1", lambda _: attendre("document.querySelector('.scores')?.innerText", 60, fin, 'analyse hors ligne'))
+    srv.shutdown(); srv.server_close(); etape = 'hors'
+    if os.environ.get('URL'): gest.set_network_proxy_settings(WebKit2.NetworkProxyMode.CUSTOM, WebKit2.NetworkProxySettings.new('http://127.0.0.1:9', None))
+    vue.load_uri('about:blank')
+def rouverte(_): print('ok   rouverte, réseau coupé'); js("fetch('https://api.github.com/').then(()=>console.log('KO   le réseau répond encore'),()=>console.log('ok   réseau bien coupé'));document.querySelector('#vitrine').click();return 1", lambda _: attendre("document.querySelector('.scores')?.innerText", 60, fin, 'analyse hors ligne'))
 def fin(t):
     global code
     code = 0; print('ok   analyse hors ligne :', t.replace('\n', ' ')); photo('wk-hors-ligne.png', Gtk.main_quit)
