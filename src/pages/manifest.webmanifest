@@ -1,0 +1,14 @@
+{
+  "name": "Analyse de partie",
+  "short_name": "Analyse",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1F2C74",
+  "theme_color": "#1F2C74",
+  "icons": [
+    { "src": "icone-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

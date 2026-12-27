@@ -1,0 +1,5 @@
+# Fabriqué par construire.py ; la version publiée est docs/
+analyse-echecs.html
+__pycache__/
+# Transfert Wi-Fi, usage local
+envoyer-iphone.py

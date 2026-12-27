@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Analyse de partie</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F2C74">
+<!-- PAGES -->
+<!-- STYLE -->
+</head>
+<body data-vue="accueil">
+
+<main id="accueil">
+  <div class="bandeau">
+    <div class="large deux">
+      <div>
+        <h1>Analyse de partie</h1>
+        <p class="intro">Choisis une de tes parties. Stockfish la relit coup par coup, sur ton téléphone, et te dit quoi jouer à la place et pourquoi.</p>
+        <form id="chesscom">
+          <label for="pseudo">Ton pseudo chess.com</label>
+          <div class="rangee">
+            <input id="pseudo" type="text" autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="off">
+            <button type="submit" class="plein" id="chercher">Voir mes parties</button>
+          </div>
+          <div id="retour-chesscom" role="status"></div>
+        </form>
+        <form id="import">
+          <label for="pgn">Ou colle un PGN, même sans réseau</label>
+          <textarea id="pgn" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6…"></textarea>
+          <p id="erreur" class="erreur" role="alert" hidden></p>
+          <div class="rangee">
+            <button class="bouton" type="submit">Analyser ce PGN</button>
+            <label class="bouton" for="fichier">Ouvrir un fichier</label>
+            <input id="fichier" type="file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain" class="cache">
+          </div>
+          <div class="rangee">
+            <label for="profondeur">Analyse</label>
+            <select id="profondeur">
+              <option value="12">rapide</option>
+              <option value="15" selected>normale</option>
+              <option value="18">profonde (plus lente)</option>
+            </select>
+          </div>
+        </form>
+      </div>
+      <button type="button" id="vitrine" class="vitrine"><span id="mini"></span><span id="legende" class="legende"></span></button>
+    </div>
+  </div>
+
+  <div class="large corps">
+    <section id="choix" hidden></section>
+    <section id="faiblesses" hidden></section>
+    <section id="parties"></section>
+    <section>
+      <h2>Copier une seule partie</h2>
+      <p>Dans l'app chess.com&nbsp;:</p>
+      <ol>
+        <li>Ouvre la partie, puis touche la loupe en haut à droite.</li>
+        <li>Touche «&nbsp;Options&nbsp;» en bas, puis «&nbsp;Partager&nbsp;».</li>
+        <li>Touche «&nbsp;Copier&nbsp;», reviens ici et colle.</li>
+      </ol>
+    </section>
+    <footer>
+      <p id="hors-ligne" role="status" hidden></p>
+      <p>Moteur : <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js 18</a> (GPLv3). Règles : chess.js (BSD). Ouvertures : lichess-org/chess-openings (CC0). Pièces : Colin M. L. Burnett (CC BY-SA 3.0, recolorées). Police : Libre Franklin (OFL). Page indépendante, sans lien avec chess.com. <a href="https://github.com/MickaelDiaz/analyse-echecs">Code source</a> (GPLv3).</p>
+    </footer>
+  </div>
+</main>
+
+<main id="table" hidden>
+  <div class="gauche">
+    <div class="joueur haut">
+      <button type="button" class="icone" data-a="accueil" aria-label="Retour à mes parties"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <span id="j-haut"></span>
+    </div>
+    <div id="jauge" role="img"><i></i><b></b></div>
+    <div id="echiquier" role="group"></div>
+    <div class="joueur bas"><span id="j-bas"></span></div>
+  </div>
+  <div class="droite">
+    <div class="onglets" role="tablist" aria-label="Vues de la partie">
+      <button type="button" role="tab" data-o="coup">Coup</button>
+      <button type="button" role="tab" data-o="feuille">Feuille</button>
+      <button type="button" role="tab" data-o="bilan">Bilan</button>
+    </div>
+    <div id="panneau" aria-live="polite"></div>
+  </div>
+  <nav id="nav" aria-label="Parcourir la partie">
+    <button type="button" data-a="tourner" aria-label="Retourner l'échiquier"><svg viewBox="0 0 24 24"><path d="M7 4v14M3.500 14.500L7 18l3.500-3.500M17 20V6M13.500 9.500L17 6l3.500 3.500"/></svg></button>
+    <button type="button" data-a="debut" aria-label="Début"><svg viewBox="0 0 24 24"><path d="M6 5v14M18 5l-8 7 8 7"/></svg></button>
+    <button type="button" data-a="avant" aria-label="Coup précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-8 7 8 7"/></svg></button>
+    <button type="button" data-a="apres" class="fort" aria-label="Coup suivant"><svg viewBox="0 0 24 24"><path d="M9 5l8 7-8 7"/></svg></button>
+    <button type="button" data-a="moment" class="texte">Moment clé suivant</button>
+  </nav>
+</main>
+
+<!-- SCRIPTS -->
+</body>
+</html>
