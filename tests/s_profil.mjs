@@ -1,10 +1,10 @@
 // Fichier de plusieurs parties, profil, sauvegarde et restauration.
 import { readFileSync } from 'node:fs';
 export default async ({ js, photo, clic, attendre, dodo }) => {
-  await js("localStorage.setItem('analyse-echecs:reglages', JSON.stringify({profondeur:8}))"); await js('location.reload()'); await dodo(1500);
+  await js("localStorage.setItem('analyse-echecs:reglages', JSON.stringify({pseudo:'Hikaru',profondeur:8}))"); await js('location.reload()'); await dodo(1500);
   await attendre("document.querySelector('#mini .piece')");
   await js(`document.querySelector('#pgn').value=${JSON.stringify(readFileSync(process.env.MOIS, 'utf8'))}`); await js("document.querySelector('#import').requestSubmit()"); await dodo(500);
-  console.log('parties listées :', await js("document.querySelectorAll('#choix li').length"), '| pseudo deviné :', await js("document.querySelector('#pseudo').value")); await photo('20-choix');
+  console.log('parties listées :', await js("document.querySelectorAll('#choix li').length"), '| compte :', await js("document.querySelector('#intro').textContent")); await photo('20-choix');
   await js("document.querySelector('[data-serie=\"5\"]').click()"); await dodo(2500); await photo('20b-serie');
   await attendre("document.querySelectorAll('.oter').length === 5", 80000); await dodo(200); await photo('22-profil');
   console.log('déjà analysées :', await js("[...document.querySelectorAll('#choix small.d')].filter(x=>x.textContent==='déjà analysée').length"));

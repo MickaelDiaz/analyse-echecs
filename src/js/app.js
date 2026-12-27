@@ -73,9 +73,9 @@ function conclure(p) {
 
 function enregistrer(p, vue = Date.now()) {
   if (p.celebre || !p.fini) return;
-  const t = p.tetes;
+  const t = p.tetes, deja = Mem.trouver(p.id);
   Mem.garder({
-    id: p.id, pgn: p.pgn, cote: p.cote, profondeur: p.profondeur, lignes: p.lignes, exos: p.exos, vue, date: (t.UTCDate ?? t.Date ?? '').replace(/\./g, '-'),
+    id: p.id, compte: deja ? deja.compte : Mem.reglages.pseudo, pgn: p.pgn, cote: p.cote, profondeur: p.profondeur, lignes: p.lignes, exos: p.exos, vue, date: (t.UTCDate ?? t.Date ?? '').replace(/\./g, '-'),
     blancs: t.White, noirs: t.Black, res: t.Result, prec: p.prec, resume: p.cote ? resumer(p, p.fiches, p.cote) : null,
   });
 }
@@ -89,6 +89,8 @@ async function eveiller(d) {
     if (calculs <= 0 && eveil) { const w = eveil; eveil = null; await w.release(); }
   } catch { eveil = null; }
 }
+// Une analyse annulée ne se termine jamais : c'est ici qu'elle rend l'écran.
+const dormir = (p) => { if (p.eveil) { p.eveil = false; eveiller(-1); } };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && calculs > 0) { eveil = null; eveiller(0); } });
 
 async function analyser(p, groupe = p.id, suivi) {
@@ -98,7 +100,7 @@ async function analyser(p, groupe = p.id, suivi) {
   p.fait = 0;
   try { await moteurPret(dire); } catch (e) { p.panne = e.message; if (E.p === p) panneau(); return; }
   dire('');
-  eveiller(1);
+  p.eveil = true; eveiller(1);
   await Promise.all(fens.map(async (f, i) => {
     if (!p.lignes[i]) {
       const f0 = fin(f);
@@ -111,7 +113,7 @@ async function analyser(p, groupe = p.id, suivi) {
     progres(p);
     if (E.onglet === 'coup' && !E.ligne && (i === E.ply || i === E.ply - 1)) montrer();
   }));
-  eveiller(-1);
+  dormir(p);
   conclure(p);
   enregistrer(p);
   if (E.p === p && E.vue === 'analyse') { montrer(); }
@@ -123,7 +125,7 @@ function ouvrirCelebre(nom) {
 }
 
 function ouvrir(p, { ply = 0, onglet = p.fini ? 'coup' : 'bilan' } = {}) {
-  if (E.p && E.p !== p && !E.p.fini) { equipe.annuler(E.p.id); cache.delete(E.p.id); }
+  if (E.p && E.p !== p && !E.p.fini) { equipe.annuler(E.p.id); dormir(E.p); cache.delete(E.p.id); }
   Object.assign(E, { p, ply, onglet, ligne: null, exo: null, sens: p.cote ?? (p.celebre && p.tetes.Result === '0-1' ? 'b' : 'w') });
   vue('analyse');
   montrer();
@@ -172,12 +174,12 @@ function cadence(tc) {
 }
 const issue = (res, c) => { const r = c ? resultat(res, c) : null; return r === null ? res?.replace('1/2-1/2', '½-½') ?? '' : r === 1 ? 'Gagnée' : r === 0 ? 'Perdue' : 'Nulle'; };
 
-let choix = [], vus = 20, serieEnCours = null;
+let choix = [], choixNeuf = false, vus = 20, serieEnCours = null;
 const connue = (g) => { const l = tete(g, 'Link').match(/([\w-]{6,})\/?$/)?.[1]; return !!l && !!Mem.trouver(l)?.lignes; };
 const aFaire = () => { const moi = Mem.reglages.pseudo?.toLowerCase(); return choix.filter((g) => !connue(g) && !/\[Variant "(?!Standard)/i.test(g) && [tete(g, 'White'), tete(g, 'Black')].some((x) => x.toLowerCase() === moi)); };
 
 // Plusieurs parties à la suite, pour nourrir le profil sans les ouvrir une par une.
-async function serie(n) {
+async function serie(n, seule = false) {
   const S = (serieEnCours = { stop: false }), l = aFaire().slice(0, n);
   const dire = (h) => { const z = $('#serie'); if (z) z.innerHTML = h; };
   let faites = 0;
@@ -190,54 +192,55 @@ async function serie(n) {
     const montre = (q, etat) => { if (!S.stop) dire(`<p>${T(etat || `Partie ${faites + 1} sur ${l.length}, position ${Math.min((q.fait ?? 0) + 1, total)} sur ${total}`)}</p><div class="barre"><i style="width:${((faites + (q.fait ?? 0) / total) / l.length) * 100}%"></i></div><p class="petit">${T("Garde la page ouverte et l'écran allumé.")}</p><div class="rangee"><button type="button" data-a="stop-serie">Arrêter</button></div>`); };
     montre(p);
     await Promise.race([analyser(p, S.groupe, montre), new Promise((r) => { S.finir = r; })]);
-    if (S.stop) { if (!p.fini) cache.delete(p.id); break; }
-    if (p.panne) { dire(`<p class="erreur">${T('Le moteur ne démarre pas. Recharge la page.')}</p>`); return; }
+    if (S.stop) { if (!p.fini) { dormir(p); cache.delete(p.id); } break; }
+    if (p.panne) { dire(`<p class="erreur">${T('Le moteur ne démarre pas. Recharge la page.')}</p>`); serieEnCours = null; return; }
     faites++;
   }
+  if (serieEnCours !== S) return; // le compte a changé entre-temps
   serieEnCours = null;
-  if (E.vue === 'accueil') { accueil(); if (faites) $('#faiblesses').scrollIntoView({ block: 'start' }); }
+  if (E.vue === 'accueil') { accueil(); if (faites && !seule) $('#faiblesses').scrollIntoView({ block: 'start' }); }
   listerChoix();
 }
-function proposer(liste) {
-  // Le nom présent dans toutes les parties est le tien.
-  if (!Mem.reglages.pseudo && liste.length > 2) {
-    const n = {};
-    for (const g of liste) for (const k of ['White', 'Black']) n[tete(g, k)] = (n[tete(g, k)] ?? 0) + 1;
-    const moi = Object.keys(n).find((k) => k && n[k] === liste.length);
-    if (moi) { Mem.regler('pseudo', moi); $('#pseudo').value = moi; }
-  }
-  const quand = (g) => (tete(g, 'EndDate') || tete(g, 'UTCDate') || tete(g, 'Date')) + (tete(g, 'EndTime') || tete(g, 'UTCTime'));
-  choix = [...liste].sort((a, b) => (quand(a) < quand(b) ? 1 : -1)); vus = 20;
+const quand = (g) => (tete(g, 'EndDate') || tete(g, 'UTCDate') || tete(g, 'Date')) + (tete(g, 'EndTime') || tete(g, 'UTCTime'));
+// neuves : la liste vient de chess.com et ne montre que ce qui n'est pas encore analysé.
+function proposer(liste, { neuves = false, defiler = true } = {}) {
+  choix = [...liste].sort((a, b) => (quand(a) < quand(b) ? 1 : -1)); choixNeuf = neuves; vus = neuves ? 5 : 20;
   listerChoix();
-  $('#choix').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (defiler) $('#choix').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function listerChoix() {
   const moi = Mem.reglages.pseudo?.toLowerCase(), el = $('#choix');
-  el.hidden = false;
-  const reste = moi ? aFaire().length : 0;
-  el.innerHTML = `<h2>${choix.length} parties trouvées</h2>${reste > 1 ? `<div id="serie"><p>${T('Touche une partie pour la relire, ou analyse les plus récentes à la suite pour remplir ton profil.')}</p><div class="rangee">${[5, 10, ...(reste > 10 && reste <= 60 ? [reste] : [])].filter((n, k) => !k || reste > 5).map((n) => `<button type="button" data-serie="${n}">Analyser ${reste <= n ? `les ${reste}` : `les ${n} dernières`}</button>`).join('')}</div></div>` : ''}<ul class="liste">${choix.slice(0, vus).map((g, i) => {
+  if (choixNeuf) choix = choix.filter((g) => !connue(g));
+  el.hidden = !choix.length;
+  const reste = moi ? aFaire().length : 0, s = choix.length > 1 ? 's' : '';
+  el.innerHTML = `<h2>${choix.length} partie${s} ${choixNeuf ? 'à analyser' : `trouvée${s}`}</h2>${reste ? '' : `<p>${T(`Aucune de ces parties n'est au nom de ${Mem.reglages.pseudo}. Touche celle que tu veux relire. Pour en tirer un profil, change de compte dans Réglages.`)}</p>`}${reste > (choixNeuf ? 0 : 1) ? `<div id="serie"><p>${T('Touche une partie pour la relire, ou analyse les plus récentes à la suite pour remplir ton profil.')}</p><div class="rangee">${[5, 10, ...(reste > 10 && reste <= 60 ? [reste] : [])].filter((n, k) => !k || reste > 5).map((n) => `<button type="button" data-serie="${n}">Analyser ${reste === 1 ? 'ma dernière partie' : reste <= n ? `les ${reste}` : `les ${n} dernières`}</button>`).join('')}</div></div>` : ''}<ul class="liste">${choix.slice(0, vus).map((g, i) => {
     const b = tete(g, 'White'), n = tete(g, 'Black'), c = moi === b.toLowerCase() ? 'w' : moi === n.toLowerCase() ? 'b' : null;
     return rang(`data-choix="${i}"`, c ? `contre ${c === 'w' ? n : b}` : `${b} contre ${n}`, issue(tete(g, 'Result'), c), `${dateFr(tete(g, 'UTCDate') || tete(g, 'Date'))}${cadence(tete(g, 'TimeControl')) ? ', ' + cadence(tete(g, 'TimeControl')) : ''}`, connue(g) ? 'déjà analysée' : c ? camp(c) : '');
   }).join('')}</ul>${choix.length > vus ? '<div class="rangee"><button type="button" data-a="plus">Afficher plus de parties</button></div>' : ''}`;
 }
 const rang = (attr, a, b, c, d, fin = '') => `<li><button type="button" class="ligne-partie" ${attr}><b>${T(a)}</b><span class="d">${T(b)}</span><small>${T(c)}</small><small class="d">${T(d)}</small></button>${fin}</li>`;
 
-/* chess.com : le seul moment où la page utilise le réseau, et seulement au toucher */
-async function chesscom(pseudo) {
-  const out = $('#retour-chesscom');
-  Mem.regler('pseudo', pseudo);
+/* chess.com : le seul moment où la page utilise le réseau. À l'ouverture (seule), une panne reste muette :
+   sans réseau, la page sert à relire et à s'exercer. */
+let demande = 0;
+async function chesscom({ seule = false } = {}) {
+  const out = $('#retour-chesscom'), pseudo = Mem.reglages.pseudo, moi = ++demande;
   const u = encodeURIComponent(pseudo.toLowerCase()), base = `https://api.chess.com/pub/player/${u}/games/`;
   out.innerHTML = '<p>Lecture de tes parties…</p>';
   try {
     const r = await fetch(base + 'archives');
+    if (moi !== demande) return;
     if (r.status === 404) { out.innerHTML = `<p class="erreur">${T(`chess.com ne connaît pas le pseudo « ${pseudo} ».`)}</p>`; return; }
     if (!r.ok) throw new Error(r.status);
     const mois = (await r.json()).archives.slice(-2);
     const jeux = (await Promise.all(mois.map((m) => fetch(m).then((x) => x.json())))).flatMap((x) => x.games).filter((g) => g.rules === 'chess' && g.pgn);
     if (!jeux.length) { out.innerHTML = '<p>Aucune partie classique sur les deux derniers mois joués.</p>'; return; }
-    out.innerHTML = '';
-    proposer(jeux.map((g) => g.pgn));
-  } catch { out.innerHTML = `<p class="erreur">${T("chess.com ne répond pas. Il faut du réseau pour cette liste ; sinon, colle un PGN.")}</p>`; }
+    if (moi !== demande || serieEnCours) return;
+    const l = jeux.map((g) => g.pgn), neuves = l.filter((g) => !connue(g)).length, libre = E.vue === 'accueil';
+    out.innerHTML = neuves ? '' : `<p>${T(`À jour : toutes les parties récentes de ${pseudo} sont analysées.`)}</p>`;
+    proposer(l, { neuves: true, defiler: !seule && neuves > 0 });
+    if (seule && neuves && libre) serie(5, true);
+  } catch { if (moi === demande) out.innerHTML = seule ? '' : `<p class="erreur">${T("chess.com ne répond pas. Il faut du réseau pour cette liste ; sinon, colle un PGN.")}</p>`; }
 }
 
 /* ================= accueil ================= */
@@ -251,19 +254,23 @@ function vue(v) {
 }
 
 const exosDe = (r) => (r.resume?.erreurs ?? []).filter((e) => (e.perte >= 10 || e.cause === 'mat-rate') && !(r.exos?.[e.i] > 0)).map((e) => ({ id: r.id, i: e.i, perte: e.perte, san: e.san, no: e.no }));
-const tousExos = () => Mem.lister().slice(0, 40).flatMap(exosDe);
+// Chaque partie appartient au compte sous lequel elle a été analysée ; à défaut, au nom du camp choisi.
+const duCompte = (r) => { const n = r.compte ?? (r.cote === 'w' ? r.blancs : r.cote === 'b' ? r.noirs : ''); return !n || /^\?*$/.test(n) || n.toLowerCase() === Mem.reglages.pseudo.toLowerCase(); };
+const mesParties = () => Mem.lister().filter(duCompte);
+const tousExos = () => mesParties().slice(0, 40).flatMap(exosDe);
 
 function rangerTable() {
   stopper();
-  if (E.p && !E.p.fini) { equipe.annuler(E.p.id); cache.delete(E.p.id); }
+  if (E.p && !E.p.fini) { equipe.annuler(E.p.id); dormir(E.p); cache.delete(E.p.id); }
   Object.assign(E, { p: null, ligne: null, exo: null });
 }
 function accueil() {
   rangerTable();
   vue('accueil');
-  const L = Mem.lister(), exos = tousExos();
+  const L = mesParties(), exos = tousExos();
   $('#profondeur').value = Mem.reglages.profondeur ?? 15;
-  $('#pseudo').value ||= Mem.reglages.pseudo ?? '';
+  if (document.activeElement !== $('#pseudo')) $('#pseudo').value = Mem.reglages.pseudo;
+  $('#intro').textContent = typo(`Les parties de ${Mem.reglages.pseudo}, relues coup par coup par Stockfish : quoi jouer à la place, et pourquoi.`);
 
   // Vitrine : ton prochain exercice, ou un exemple célèbre
   if (exos.length) {
@@ -302,7 +309,7 @@ async function copierSauvegarde() {
 function profil(L) {
   // Les résumés d'une version précédente n'ont pas toutes les mesures : on les refait une fois.
   for (const r of L) if (r.resume && r.resume.v !== 2) { const p = partieDe(r.id); if (p?.fini && p.cote) enregistrer(p, r.vue); }
-  const el = $('#faiblesses'), P = profiler(Mem.lister());
+  const el = $('#faiblesses'), P = profiler(mesParties());
   el.hidden = !P.n;
   if (!P.n) return;
   const nb = tousExos().length;
@@ -699,6 +706,8 @@ const ACTIONS = {
   solution, passer: () => { E.exo.k++; E.exo.vue = false; poserExo(); }, 'exo-suivant': () => { E.exo.k++; E.exo.vue = false; poserExo(); },
   quitter: () => { const r = E.exo.retour; E.exo = null; if (r === 'accueil') accueil(); else ouvrir(r, { ply: 0, onglet: 'bilan' }); },
   'stop-serie': () => { const S = serieEnCours; if (S) { S.stop = true; equipe.annuler(S.groupe); S.finir?.(); } },
+  chercher: () => { if (serieEnCours) $('#choix').scrollIntoView({ behavior: 'smooth', block: 'start' }); else chesscom(); },
+  reglages: () => { const z = $('#reglages'); z.hidden = !z.hidden; $('[data-a=reglages]').setAttribute('aria-expanded', !z.hidden); },
   copier: copierSauvegarde, plus: () => { vus += 40; listerChoix(); },
 };
 
@@ -719,7 +728,7 @@ document.addEventListener('click', (e) => {
   if (d.partie) { const p = partieDe(d.partie), r = Mem.trouver(d.partie); r.vue = Date.now(); Mem.garder(r); return ouvrir(p, d.ply ? { ply: +d.ply, onglet: 'coup' } : { onglet: 'bilan' }); }
   if (d.suite) { const l = d.suite.split(' ').map(Number); E.onglet = 'coup'; return aller(l[0]); }
   if (d.ply) { E.onglet = 'coup'; return aller(+d.ply); }
-  if (d.cote) { const p = E.p; p.cote = d.cote; E.sens = d.cote; const n = d.cote === 'w' ? p.tetes.White : p.tetes.Black; if (n && !/^\?*$/.test(n)) Mem.regler('pseudo', n); enregistrer(p); return montrer(); }
+  if (d.cote) { const p = E.p; p.cote = d.cote; E.sens = d.cote; enregistrer(p); return montrer(); }
   if (d.def) {
     const z = b.parentElement, o = b.getAttribute('aria-expanded') === 'true';
     z.querySelector('.def')?.remove(); z.querySelectorAll('button').forEach((x) => x.setAttribute('aria-expanded', 'false'));
@@ -732,7 +741,14 @@ document.addEventListener('click', (e) => {
 $('#import').addEventListener('submit', (e) => { e.preventDefault(); importer($('#pgn').value); });
 $('#fichier').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importer(await f.text()); });
 $('#profondeur').addEventListener('change', (e) => Mem.regler('profondeur', +e.target.value));
-$('#chesscom').addEventListener('submit', (e) => { e.preventDefault(); const v = $('#pseudo').value.trim(); if (v) chesscom(v); });
+$('#chesscom').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('#pseudo').value.trim();
+  if (!v) { $('#pseudo').value = Mem.reglages.pseudo; return; }
+  ACTIONS['stop-serie'](); serieEnCours = null;
+  Mem.regler('pseudo', v); choix = []; $('#choix').hidden = true; $('#choix').innerHTML = '';
+  accueil(); chesscom();
+});
 document.addEventListener('keydown', (e) => {
   if (!['analyse', 'lecon'].includes(E.vue) || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const a = { ArrowLeft: 'avant', ArrowRight: 'apres', ArrowDown: 'moment', Home: 'debut', f: 'tourner' }[e.key];
@@ -743,6 +759,7 @@ document.addEventListener('keydown', (e) => {
 
 try { Ouv.charger(); } catch { /* sans la table, l'analyse marche mais les ouvertures n'ont pas de nom */ }
 accueil();
+if (navigator.onLine) chesscom({ seule: true });
 // Hébergée, la page s'enregistre dans le téléphone et s'ouvre ensuite sans réseau.
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   const dire = (t) => { const z = $('#hors-ligne'); z.hidden = false; z.textContent = t.replace(' :', '\u00a0:'); };
@@ -754,4 +771,4 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   }).then(() => dire('Page enregistrée sur cet appareil : elle s’ouvre sans réseau.')).catch(rate);
   navigator.storage?.persist?.().catch(() => {});
 }
-if (location.hash === '#test') window.__e = { E, Mem, importer, preparer, analyser, ouvrir, profiler, Ecole, table };
+if (location.hash === '#test') window.__e = { calculs: () => calculs, E, Mem, importer, preparer, analyser, ouvrir, profiler, Ecole, table };

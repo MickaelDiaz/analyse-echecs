@@ -12,7 +12,7 @@ Page en ligne : https://mickaeldiaz.github.io/analyse-echecs/
 2. Ouvrir une fois la page depuis cette icône, avec du réseau, jusqu'à lire en bas « Page enregistrée sur cet appareil ».
 3. Ensuite elle s'ouvre sans réseau. Les parties analysées restent dans l'appareil et ne sont envoyées nulle part.
 
-Seul le bouton « Voir mes parties » utilise le réseau (liste publique de chess.com), et seulement quand on le touche.
+À l'ouverture, s'il y a du réseau, la page demande à chess.com la liste publique des parties du compte suivi et analyse les 5 plus récentes. C'est son seul échange avec l'extérieur. Le compte se change dans « Réglages » ; celui de départ est `DEFAUT`, dans `src/js/stockage.js`.
 
 Sur ordinateur, `python3 construire.py` fabrique aussi `analyse-echecs.html`, un fichier unique à ouvrir d'un double-clic.
 
@@ -40,6 +40,7 @@ Les sources sont dans `src/`. Après un changement : `python3 construire.py`, qu
     node tests/navigateur.mjs tests/s_ecole.mjs /tmp/captures 390 664 clair       # « Apprendre », au doigt
     PSEUDO=pseudo PGN=partie.pgn node tests/navigateur.mjs tests/s_reel.mjs /tmp/captures
     MOIS=parties.pgn node tests/navigateur.mjs tests/s_profil.mjs /tmp/captures
+    MOIS=parties.pgn PSEUDO=Pseudo node tests/navigateur.mjs tests/s_compte.mjs /tmp/captures     # compte, analyse automatique, réglages (chess.com imité)
     WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 GDK_BACKEND=x11 python3 tests/webkit.py /tmp/webkit.png
     node tests/hors_ligne.mjs /tmp/captures     # version en ligne, puis serveur coupé (Chrome)
     python3 tests/webkit_heberge.py /tmp/captures pseudo     # pareil dans WebKit, avec la liste chess.com (mêmes variables que webkit.py)

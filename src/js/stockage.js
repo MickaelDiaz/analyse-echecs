@@ -7,7 +7,9 @@ const local = {
   cles() { try { return Object.keys(localStorage).filter((k) => k.startsWith(CLE + 'p:')).map((k) => k.slice(CLE.length)); } catch { return []; } },
 };
 
-export const reglages = { ...(local.lire('reglages') ?? {}) };
+// Le compte suivi tant qu'on n'en a pas choisi un autre dans Réglages.
+export const DEFAUT = 'Germika1';
+export const reglages = { pseudo: DEFAUT, ...(local.lire('reglages') ?? {}) };
 const parties = new Map();
 
 export function regler(k, v) { reglages[k] = v; local.ecrire('reglages', reglages); }
@@ -37,6 +39,7 @@ export const estSauvegarde = (t) => t.startsWith(ENTETE);
 export function restaurer(t) {
   const d = JSON.parse(t.slice(ENTETE.length));
   if (!Array.isArray(d.parties)) throw new Error('sauvegarde illisible');
+  if (reglages.pseudo === DEFAUT && d.reglages?.pseudo) reglages.pseudo = d.reglages.pseudo;
   for (const k in d.reglages) reglages[k] ??= d.reglages[k];
   local.ecrire('reglages', reglages);
   let n = 0;
