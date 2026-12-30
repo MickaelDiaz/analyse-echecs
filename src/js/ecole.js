@@ -18,14 +18,13 @@ export const lesCelebres = () => (celebres ??= lire('celebres'));
 // Analyse gardée en texte court : « c35 e2e4 e7e5|c20 d2d4 », « m3 … » pour un mat, « f100 » pour une partie finie.
 export const depliee = (l) => l.map((p) => (p[0] === 'f' ? [{ fin: +p.slice(1), pv: [] }] : p.split('|').map((v) => { const [e, ...pv] = v.split(' '); return { [e[0] === 'm' ? 'mat' : 'cp']: +e.slice(1), pv }; })));
 
-// Quel exercice pour quel défaut du profil
-const THEME_DE = { fourchette: 'fourchette', clouage: 'clouage', enfilade: 'enfilade', decouverte: 'decouverte', 'echec-decouverte': 'decouverte', defenseur: 'defenseur', 'menace-mat': 'parer' };
+// Où travailler chaque défaut du profil : les finales et les ouvertures ici, la tactique dans les puzzles de chess.com, réglés sur le niveau du joueur
+const THEME_DE = { fourchette: 'fourchette', clouage: 'clouage', enfilade: 'enfilade', decouverte: 'decouverte', 'echec-decouverte': 'decouverte', defenseur: 'defenseur' };
 export function exerciceDe(conseil) {
-  const t = THEME_DE[conseil.theme]; // le motif le plus fréquent, celui que le conseil nomme
-  const cible = { 'piece-en-prise': 'danger', 'tactique-subie': `theme:${t ?? 'parer'}`, 'tactique-ratee': `theme:${t ?? 'gratuit'}`, 'mat-permis': 'theme:parer', 'mat-rate': 'theme:mat1', conversion: 'finales', vite: 'danger', 'phase-ouverture': 'ouvertures', 'phase-milieu': 'danger', 'phase-finale': 'finales' }[conseil.id];
-  if (!cible) return null;
-  const [g, k] = cible.split(':');
-  return { cible, nom: g === 'danger' ? 'Repère le danger' : g === 'theme' ? THEMES[k][0] : g === 'finales' ? 'Finales' : 'Ouvertures' };
+  const page = { conversion: 'finales', 'phase-ouverture': 'ouvertures', 'phase-finale': 'finales' }[conseil.id];
+  if (page) return { cible: page, nom: page === 'finales' ? 'Finales' : 'Ouvertures' };
+  const theme = conseil.id === 'mat-rate' ? 'mat1' : THEME_DE[conseil.theme]; // le motif que le conseil nomme
+  return theme ? { puzzles: true, nom: THEMES[theme][0] } : null;
 }
 
 export function creerEcole({ $, T, table, vue, accueil, equipe, moteurPret, rang, ouvrirCelebre }) {
@@ -40,11 +39,11 @@ export function creerEcole({ $, T, table, vue, accueil, equipe, moteurPret, rang
     const p = P(), nT = Object.values(p.t).reduce((s, l) => s + l.length, 0), D = donnees(), tT = Object.values(D.themes).reduce((s, l) => s + l.length, 0);
     const lignes = OUVERTURES.reduce((s, o) => s + o.lignes.length, 0), sues = Object.values(p.o).filter((x) => x === 2).length, tF = FINALES.reduce((s, f) => s + f.fens.length, 0);
     return `<h2>Apprendre</h2><ul class="liste">${[
-      ['danger', 'Repère le danger', plus(D.danger.length, p.d), 'Quelle pièce vient-il d’attaquer ? Le réflexe qui sauve le plus de points.'],
-      ['themes', 'Coups typiques', plus(tT, { length: nT }), 'Fourchettes, clouages, mats : trouve le coup, du plus facile au plus dur.'],
       ['ouvertures', 'Ouvertures', plus(lignes, { length: sues }), 'Des lignes expliquées, à rejouer ensuite de mémoire.'],
       ['finales', 'Finales', plus(tF, Object.keys(p.f)), 'Mate Stockfish avec une dame, une tour ou un pion.'],
       ['celebres', 'Parties célèbres', String(lesCelebres().length), 'Morphy, Fischer, Kasparov : analysées coup par coup.'],
+      ['themes', 'Coups typiques', plus(tT, { length: nT }), 'Exercices pour débuter, sans réseau. Au-delà de 1000 en puzzles, préfère chess.com.'],
+      ['danger', 'Repère le danger', plus(D.danger.length, p.d), 'Pour débuter aussi : quelle pièce vient-il d’attaquer ?'],
     ].map(([k, a, b, c]) => rang(`data-ecole="${k}"`, a, b, c, '')).join('')}</ul>`;
   }
 

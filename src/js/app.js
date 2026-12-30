@@ -9,6 +9,7 @@ import { Echiquier } from './echiquier.js';
 import * as Mem from './stockage.js';
 import { CELEBRES } from './cours.js';
 import { creerEcole, lesCelebres, depliee, exerciceDe } from './ecole.js';
+import { etat, mesures, jourDe, PUZZLES, QUESTIONS } from './programme.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const ech = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -293,7 +294,31 @@ function accueil() {
   }).join('')}</ul><div class="rangee"><button type="button" data-a="copier">Copier une sauvegarde</button></div><p id="copie" class="petit" role="status"></p>` : '';
   if (!Mem.durable) $('#parties').insertAdjacentHTML('beforeend', `<p class="erreur">${T("Cette app n'enregistre rien : tes parties disparaîtront à la fermeture. Copie une sauvegarde avant de quitter.")}</p>`);
   $('#apprendre').innerHTML = Ecole.resume();
+  programme();
   profil(L);
+}
+
+const dehors = (url, texte, classe = 'bouton') => `<a class="${classe}" href="${url}" target="_blank" rel="noopener">${T(texte)}</a>`;
+let jourAffiche = null;
+function programme() {
+  const e = etat(Mem.reglages.programme), m = mesures(mesParties(), e.debut), z = $('#programme'), ouverts = [...z.querySelectorAll('details')].map((d) => d.open);
+  jourAffiche = e.jour;
+  const reste = e.taches.length - e.faits.length, jours = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const but = `<ul class="objectifs">${m.lignes.map((l) => `<li><b>${T(l.nom)}</b> : ${T(`objectif ${l.but}.`)}<br>${T([l.avant && `Avant : ${l.avant}.`, l.depuis && `Depuis le ${jours(e.debut)} : ${l.depuis}.`].filter(Boolean).join(' ') || 'Pas encore de partie analysée pour le mesurer.')}</li>`).join('')}</ul>${m.depuis && m.depuis < 10 ? `<p class="petit">${T(`Sur ${m.depuis} partie${m.depuis > 1 ? 's' : ''} seulement : attends-en une dizaine avant d'y croire.`)}</p>` : ''}`;
+  if (e.fini) { z.innerHTML = `<h2>Programme terminé</h2><p>${T('Les quatre semaines sont passées. Voici où tu en es.')}</p><div style="margin-top:14px">${but}</div><div class="rangee"><button type="button" class="plein" data-a="reprendre">Recommencer quatre semaines</button></div>`; return; }
+  z.innerHTML = `<h2>Programme du jour</h2>
+    <p>${T(`Semaine ${e.semaine + 1} sur 4${e.avant ? `, à partir du ${jours(e.debut)}` : ''}. ${reste ? 'Environ 45 min.' : 'Journée faite, à demain.'}${e.complets ? ` Cette semaine : ${e.complets} jour${e.complets > 1 ? 's' : ''} complet${e.complets > 1 ? 's' : ''}.` : ''}`)}</p>
+    <ul class="taches">${e.taches.map((t) => `<li><label><input type="checkbox" data-tache="${t.id}"${e.faits.includes(t.id) ? ' checked' : ''}><span><b>${T(t.nom)}</b><small>${T(t.note)}</small></span></label>${t.lien ? dehors(t.lien, t.action) : t.a && !tousExos().length ? '' : `<button type="button" ${t.a ? `data-a="${t.a}"` : `data-ecole="${t.ecole}"`} aria-label="${ech(typo(`${t.action} : ${t.nom}`))}">${t.action}</button>`}</li>`).join('')}</ul>
+    <details><summary>À chaque coup, trois questions</summary><ol>${QUESTIONS.map((q) => `<li>${T(q)}</li>`).join('')}</ol></details>
+    <details><summary>${T(`Objectifs du ${jours(e.fin)}`)}</summary>${but}</details>`;
+  z.querySelectorAll('details').forEach((d, i) => { d.open = !!ouverts[i]; });
+}
+function cocher(id, oui) {
+  const p = Mem.reglages.programme ?? {}, j = jourAffiche, l = new Set(p.faits?.[j] ?? []);
+  if (oui) l.add(id); else l.delete(id);
+  Mem.regler('programme', { ...p, faits: { ...p.faits, [j]: [...l] } });
+  programme();
+  $(`[data-tache="${id}"]`).focus({ preventScroll: true });
 }
 
 async function copierSauvegarde() {
@@ -315,7 +340,7 @@ function profil(L) {
   const nb = tousExos().length;
   const bouton = nb ? `<div class="rangee"><button type="button" class="plein" data-a="exos">${nb > 1 ? `S'entraîner sur mes ${nb} erreurs` : "S'entraîner sur mon erreur"}</button></div>` : '';
   if (P.manque) { el.innerHTML = `<h2>Ton profil de joueur</h2><p>${T(`Encore ${P.manque} partie${P.manque > 1 ? 's' : ''} à analyser pour voir ce qui revient d'une partie à l'autre : erreurs répétées, phase fragile, style.`)}</p>${bouton}`; return; }
-  const bExo = (c) => { const x = exerciceDe(c); return x ? `<button type="button" class="plein" data-ecole="${x.cible}">${T(`Exercice : ${x.nom}`)}</button>` : ''; };
+  const bExo = (c) => { const x = exerciceDe(c); return !x ? '' : x.puzzles ? dehors(PUZZLES, `Puzzles : ${x.nom}`, 'bouton plein') : `<button type="button" class="plein" data-ecole="${x.cible}">${T(`Exercice : ${x.nom}`)}</button>`; };
   const noms = { ouverture: 'Ouverture', milieu: 'Milieu', finale: 'Finale' };
   el.innerHTML = `<h2>Ton profil sur ${P.n} parties</h2><div class="profil">
     ${P.conseils.length ? `<ol class="conseils">${P.conseils.map((c) => `<li><h3>${T(c.titre)}</h3><p class="preuve">${T(c.preuve)}.</p><p>${T(c.conseil)}</p>${c.erreurs.length ? `<div class="voir">${c.erreurs.slice(0, 3).map((e) => `<button type="button" data-partie="${ech(e.id)}" data-ply="${e.i + 1}">${T(`Voir ${e.no}${partieDe(e.id)?.coups[e.i].color === 'b' ? '...' : '.'} ${e.san}`)}</button>`).join('')}${bExo(c)}</div>` : ''}</li>`).join('')}</ol>` : `<p>${T("Aucune erreur ne se répète assez pour en faire un défaut. Continue d'ajouter des parties.")}</p>`}
@@ -708,6 +733,7 @@ const ACTIONS = {
   'stop-serie': () => { const S = serieEnCours; if (S) { S.stop = true; equipe.annuler(S.groupe); S.finir?.(); } },
   chercher: () => { if (serieEnCours) $('#choix').scrollIntoView({ behavior: 'smooth', block: 'start' }); else chesscom(); },
   reglages: () => { const z = $('#reglages'); z.hidden = !z.hidden; $('[data-a=reglages]').setAttribute('aria-expanded', !z.hidden); },
+  reprendre: () => { Mem.regler('programme', { debut: jourDe(), faits: {} }); programme(); },
   copier: copierSauvegarde, plus: () => { vus += 40; listerChoix(); },
 };
 
@@ -738,6 +764,9 @@ document.addEventListener('click', (e) => {
   if (d.var) { const a = fiche(E.p, E.ply - 1).alternatives[+d.var]; lireLigne(E.p.coups[E.ply - 1].before, a.uci, `Variante ${a.san}`); }
 });
 
+$('#programme').addEventListener('change', (e) => { if (e.target.dataset.tache) cocher(e.target.dataset.tache, e.target.checked); });
+// Page laissée ouverte jusqu'au lendemain : les cases repartent à zéro
+document.addEventListener('visibilitychange', () => { if (!document.hidden && E.vue === 'accueil' && jourAffiche !== jourDe()) programme(); });
 $('#import').addEventListener('submit', (e) => { e.preventDefault(); importer($('#pgn').value); });
 $('#fichier').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importer(await f.text()); });
 $('#profondeur').addEventListener('change', (e) => Mem.regler('profondeur', +e.target.value));

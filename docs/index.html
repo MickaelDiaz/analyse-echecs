@@ -63,7 +63,7 @@ button, .bouton, select, input[type=text], textarea { font: inherit; color: inhe
 button, .bouton { border: 1px solid var(--filet); background: var(--feuille); padding: 9px 14px; cursor: pointer; touch-action: manipulation; text-align: center; display: inline-block; -webkit-tap-highlight-color: transparent }
 button:hover, .bouton:hover { border-color: currentColor }
 button:disabled { opacity: .5; cursor: default }
-button.plein { background: var(--action); border-color: var(--action); color: var(--sur-action); font-weight: 600 }
+button.plein, a.plein { background: var(--action); border-color: var(--action); color: var(--sur-action); font-weight: 600 }
 button.plein:hover { text-decoration: underline }
 :focus-visible, .cache:focus-visible + *, label:has(+ .cache:focus-visible) { outline: 3px solid light-dark(#E0592A, #FFB38F); outline-offset: 2px }
 input[type=text], textarea, select { border: 1px solid var(--filet); background: var(--feuille); padding: 9px 12px; width: 100% }
@@ -76,7 +76,7 @@ label { font-weight: 600 }
 .petit { font-size: var(--t0); color: var(--encre-2) }
 
 /* ---------- accueil ---------- */
-.bandeau { background: var(--bleu); color: var(--sur-bleu); padding-block: calc(28px + env(safe-area-inset-top)) 30px } #import { margin-top: 22px }
+.bandeau { background: var(--bleu); color: var(--sur-bleu); padding-block: calc(28px + env(safe-area-inset-top)) 30px }
 .bandeau .intro { margin: 10px 0 20px; color: var(--sur-bleu-2) }
 .bandeau textarea, .bandeau select, .bandeau input[type=text] { background: var(--fond); color: var(--encre); border-color: transparent; margin-top: 6px }
 .bandeau select { margin: 0 }
@@ -93,6 +93,20 @@ label { font-weight: 600 }
 #choix, #faiblesses { scroll-margin-top: calc(16px + env(safe-area-inset-top)) }
 #chesscom .rangee { margin: 6px 0 14px } #chesscom input { margin-top: 0 } #retour-chesscom:not(:empty) { margin-top: 10px }
 #reglages { margin-top: 18px; padding-block: 16px; border-block: 1px solid var(--sur-bleu-2) } #reglages > label { display: block } #reglages > select { margin-top: 6px }
+.suite { margin-top: 24px }
+a.bouton { color: inherit; text-decoration: none; min-height: 44px }
+
+/* programme : une ligne par tâche, la case à cocher à gauche */
+.taches { list-style: none; padding: 0; border-top: 1px solid var(--filet); margin-top: 14px }
+.taches > li { border-bottom: 1px solid var(--filet); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 6px 0 }
+.taches label { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: center; padding: 6px 0; min-height: 44px; cursor: pointer }
+.taches input { width: 24px; height: 24px; margin: 0; accent-color: var(--action); cursor: pointer }
+.taches small { display: block; font-size: var(--t0); font-weight: 400; color: var(--encre-2) }
+.taches input:checked + span b { text-decoration: line-through; text-decoration-thickness: 2px }
+.taches b { font-weight: 600 }
+.objectifs { display: grid; gap: 12px; padding: 0 0 8px; list-style: none } .objectifs b { font-weight: 600 }
+#programme details { border-bottom: 1px solid var(--filet) } #programme details > .petit { padding-bottom: 12px } #programme details ol { padding-bottom: 12px; display: grid; gap: 4px }
+
 #hors-ligne { color: var(--encre); font-weight: 600; margin-bottom: 8px }
 footer { font-size: var(--t0); color: var(--encre-2) }
 
@@ -272,29 +286,30 @@ button.saut { min-height: 40px; min-width: 44px; padding: 2px 0; text-align: rig
           </select>
         </div>
         <div id="retour-chesscom" role="status"></div>
-        <form id="import">
-          <label for="pgn">Colle un PGN, même sans réseau</label>
-          <textarea id="pgn" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6…"></textarea>
-          <p id="erreur" class="erreur" role="alert" hidden></p>
-          <div class="rangee">
-            <button class="bouton" type="submit">Analyser ce PGN</button>
-            <label class="bouton" for="fichier">Ouvrir un fichier</label>
-            <input id="fichier" type="file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain" class="cache">
-          </div>
-        </form>
       </div>
       <button type="button" id="vitrine" class="vitrine"><span id="mini"></span><span id="legende" class="legende"></span></button>
     </div>
   </div>
 
   <div class="large corps">
+    <section id="programme"></section>
     <section id="choix" hidden></section>
     <section id="faiblesses" hidden></section>
     <section id="apprendre"></section>
     <section id="parties"></section>
     <section>
-      <h2>Copier une seule partie</h2>
-      <p>Dans l'app chess.com&nbsp;:</p>
+      <h2>Ajouter une partie à la main</h2>
+      <form id="import">
+        <label for="pgn">Colle un PGN, même sans réseau</label>
+        <textarea id="pgn" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6…"></textarea>
+        <p id="erreur" class="erreur" role="alert" hidden></p>
+        <div class="rangee">
+          <button class="bouton" type="submit">Analyser ce PGN</button>
+          <label class="bouton" for="fichier">Ouvrir un fichier</label>
+          <input id="fichier" type="file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain" class="cache">
+        </div>
+      </form>
+      <p class="suite">Pour copier le PGN dans l'app chess.com&nbsp;:</p>
       <ol>
         <li>Ouvre la partie, puis touche la loupe en haut à droite.</li>
         <li>Touche «&nbsp;Options&nbsp;» en bas, puis «&nbsp;Partager&nbsp;».</li>
@@ -8534,14 +8549,13 @@ const lesCelebres = () => (celebres ??= lire('celebres'));
 // Analyse gardée en texte court : « c35 e2e4 e7e5|c20 d2d4 », « m3 … » pour un mat, « f100 » pour une partie finie.
 const depliee = (l) => l.map((p) => (p[0] === 'f' ? [{ fin: +p.slice(1), pv: [] }] : p.split('|').map((v) => { const [e, ...pv] = v.split(' '); return { [e[0] === 'm' ? 'mat' : 'cp']: +e.slice(1), pv }; })));
 
-// Quel exercice pour quel défaut du profil
-const THEME_DE = { fourchette: 'fourchette', clouage: 'clouage', enfilade: 'enfilade', decouverte: 'decouverte', 'echec-decouverte': 'decouverte', defenseur: 'defenseur', 'menace-mat': 'parer' };
+// Où travailler chaque défaut du profil : les finales et les ouvertures ici, la tactique dans les puzzles de chess.com, réglés sur le niveau du joueur
+const THEME_DE = { fourchette: 'fourchette', clouage: 'clouage', enfilade: 'enfilade', decouverte: 'decouverte', 'echec-decouverte': 'decouverte', defenseur: 'defenseur' };
 function exerciceDe(conseil) {
-  const t = THEME_DE[conseil.theme]; // le motif le plus fréquent, celui que le conseil nomme
-  const cible = { 'piece-en-prise': 'danger', 'tactique-subie': `theme:${t ?? 'parer'}`, 'tactique-ratee': `theme:${t ?? 'gratuit'}`, 'mat-permis': 'theme:parer', 'mat-rate': 'theme:mat1', conversion: 'finales', vite: 'danger', 'phase-ouverture': 'ouvertures', 'phase-milieu': 'danger', 'phase-finale': 'finales' }[conseil.id];
-  if (!cible) return null;
-  const [g, k] = cible.split(':');
-  return { cible, nom: g === 'danger' ? 'Repère le danger' : g === 'theme' ? THEMES[k][0] : g === 'finales' ? 'Finales' : 'Ouvertures' };
+  const page = { conversion: 'finales', 'phase-ouverture': 'ouvertures', 'phase-finale': 'finales' }[conseil.id];
+  if (page) return { cible: page, nom: page === 'finales' ? 'Finales' : 'Ouvertures' };
+  const theme = conseil.id === 'mat-rate' ? 'mat1' : THEME_DE[conseil.theme]; // le motif que le conseil nomme
+  return theme ? { puzzles: true, nom: THEMES[theme][0] } : null;
 }
 
 function creerEcole({ $, T, table, vue, accueil, equipe, moteurPret, rang, ouvrirCelebre }) {
@@ -8556,11 +8570,11 @@ function creerEcole({ $, T, table, vue, accueil, equipe, moteurPret, rang, ouvri
     const p = P(), nT = Object.values(p.t).reduce((s, l) => s + l.length, 0), D = donnees(), tT = Object.values(D.themes).reduce((s, l) => s + l.length, 0);
     const lignes = OUVERTURES.reduce((s, o) => s + o.lignes.length, 0), sues = Object.values(p.o).filter((x) => x === 2).length, tF = FINALES.reduce((s, f) => s + f.fens.length, 0);
     return `<h2>Apprendre</h2><ul class="liste">${[
-      ['danger', 'Repère le danger', plus(D.danger.length, p.d), 'Quelle pièce vient-il d’attaquer ? Le réflexe qui sauve le plus de points.'],
-      ['themes', 'Coups typiques', plus(tT, { length: nT }), 'Fourchettes, clouages, mats : trouve le coup, du plus facile au plus dur.'],
       ['ouvertures', 'Ouvertures', plus(lignes, { length: sues }), 'Des lignes expliquées, à rejouer ensuite de mémoire.'],
       ['finales', 'Finales', plus(tF, Object.keys(p.f)), 'Mate Stockfish avec une dame, une tour ou un pion.'],
       ['celebres', 'Parties célèbres', String(lesCelebres().length), 'Morphy, Fischer, Kasparov : analysées coup par coup.'],
+      ['themes', 'Coups typiques', plus(tT, { length: nT }), 'Exercices pour débuter, sans réseau. Au-delà de 1000 en puzzles, préfère chess.com.'],
+      ['danger', 'Repère le danger', plus(D.danger.length, p.d), 'Pour débuter aussi : quelle pièce vient-il d’attaquer ?'],
     ].map(([k, a, b, c]) => rang(`data-ecole="${k}"`, a, b, c, '')).join('')}</ul>`;
   }
 
@@ -8892,6 +8906,52 @@ function creerEcole({ $, T, table, vue, accueil, equipe, moteurPret, rang, ouvri
 
 return { lesCelebres, depliee, exerciceDe, creerEcole };
 })();
+M.programme = (() => {
+// Programme de quatre semaines : ce qu'il y a à faire chaque jour, et les objectifs mesurés sur les parties.
+const DEBUT = '2026-12-31';
+const PUZZLES = 'https://www.chess.com/puzzles/learning', JOUER = 'https://www.chess.com/play/online/new';
+
+const FINALE = (k, nom) => ({ id: 'finale', nom: `Finale : ${nom}`, note: "5 min. Jusqu'à la réussir sans indice, plusieurs fois de suite.", ecole: `finale:${k}` });
+const OUVERTURE = (k, nom, id = 'ouverture') => ({ id, nom: `Ouverture : ${nom}`, note: '5 min. Lis la ligne, puis rejoue-la de mémoire.', ecole: `ouverture:${k}` });
+const SEMAINES = [
+  { puzzles: 'mat en un et mat en deux, mélangés', page: [FINALE('tour', 'mater avec une tour'), OUVERTURE('dame-h5', 'contre la dame en\u00a0h5')] },
+  { puzzles: 'pièce non défendue', page: [FINALE('dame', 'mater avec la dame'), OUVERTURE('italienne', "l'italienne")] },
+  { puzzles: 'fourchette et clouage', page: [OUVERTURE('reponse-cf3', 'défendre e5 avec Cc6'), OUVERTURE('noirs-d4', 'répondre à 1.d4', 'ouverture2')] },
+  { puzzles: 'tous mélangés', page: [FINALE('pion', 'promouvoir un pion'), OUVERTURE('e4-autres', 'si les Noirs ne jouent pas e5')] },
+];
+const QUESTIONS = ["Qu'est-ce que son dernier coup attaque ?", 'Ma pièce peut-elle être prise là où je la pose ?', 'Est-ce que j’ai un échec qui mate ?'];
+
+const taches = (s) => [
+  { id: 'puzzles', nom: 'Puzzles sur chess.com', note: `15 min, sans chrono, zéro faute. Thème : ${SEMAINES[s].puzzles}.`, lien: PUZZLES, action: 'Ouvrir' },
+  ...SEMAINES[s].page.map((t) => ({ ...t, action: 'Ouvrir' })),
+  { id: 'partie', nom: 'Une partie de 10 min', note: 'Deux au maximum. Quand tu gagnes, prends au moins 5 s par coup et refuse la nulle.', lien: JOUER, action: 'Jouer' },
+  { id: 'erreurs', nom: 'Mes erreurs', note: '5 min. Retrouve le bon coup dans tes propres parties.', a: 'exos', action: 'Ouvrir' },
+];
+
+const num = (j) => { const [a, m, d] = j.split('-').map(Number); return Date.UTC(a, m - 1, d) / 864e5; };
+const jourDe = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/* prog : ce qui est gardé, { debut, faits: { jour: [ids] } } */
+function etat(prog, jour = jourDe()) {
+  const debut = prog?.debut ?? DEBUT, n = num(jour) - num(debut), s = Math.min(3, Math.max(0, Math.floor(n / 7)));
+  const l = taches(s), faits = prog?.faits ?? {}, complet = (k) => l.every((t) => faits[k]?.includes(t.id));
+  const semaine = Object.keys(faits).filter((k) => { const d = num(k) - num(debut); return d >= 0 && Math.floor(d / 7) === s && complet(k); }).length;
+  return { debut, jour, semaine: s, avant: n < 0, fini: n >= 28, taches: l, faits: faits[jour] ?? [], complets: semaine, fin: new Date((num(debut) + 27) * 864e5).toISOString().slice(0, 10) };
+}
+
+// Les trois objectifs, avant et depuis le début du programme.
+const OBJECTIFS = [
+  { nom: 'Gaffes pour 100 coups', but: 'moins de 3', de: (L) => { const c = L.reduce((s, r) => s + r.n, 0); return c ? (L.reduce((s, r) => s + (r.classes.gaffe ?? 0), 0) / c * 100).toFixed(1).replace('.', ',') : null; } },
+  { nom: 'Mats en un coup joués', but: 'un sur deux', de: (L) => { const [d, j] = L.reduce((s, r) => [s[0] + (r.mats?.[0] ?? 0), s[1] + (r.mats?.[1] ?? 0)], [0, 0]); return d ? `${j} sur ${d}` : null; } },
+  { nom: 'Positions gagnantes gagnées', but: 'trois sur quatre', de: (L) => { const g = L.filter((r) => r.res !== null && r.max >= 85); return g.length ? `${g.filter((r) => r.res === 1).length} sur ${g.length}` : null; } },
+];
+function mesures(parties, debut) {
+  const L = parties.filter((p) => p.resume), av = L.filter((p) => p.date < debut).map((p) => p.resume), ap = L.filter((p) => p.date >= debut).map((p) => p.resume);
+  return { avant: av.length, depuis: ap.length, lignes: OBJECTIFS.map((o) => ({ nom: o.nom, but: o.but, avant: o.de(av), depuis: o.de(ap) })) };
+}
+
+return { DEBUT, PUZZLES, QUESTIONS, jourDe, etat, OBJECTIFS, mesures };
+})();
 M.app = (() => {
 const { Chess } = M.chess;
 const { Equipe } = M.moteur;
@@ -8904,6 +8964,7 @@ const { Echiquier } = M.echiquier;
 const Mem = M.stockage;
 const { CELEBRES } = M.cours;
 const { creerEcole, lesCelebres, depliee, exerciceDe } = M.ecole;
+const { etat, mesures, jourDe, PUZZLES, QUESTIONS } = M.programme;
 
 const $ = (s, r = document) => r.querySelector(s);
 const ech = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -9188,7 +9249,31 @@ function accueil() {
   }).join('')}</ul><div class="rangee"><button type="button" data-a="copier">Copier une sauvegarde</button></div><p id="copie" class="petit" role="status"></p>` : '';
   if (!Mem.durable) $('#parties').insertAdjacentHTML('beforeend', `<p class="erreur">${T("Cette app n'enregistre rien : tes parties disparaîtront à la fermeture. Copie une sauvegarde avant de quitter.")}</p>`);
   $('#apprendre').innerHTML = Ecole.resume();
+  programme();
   profil(L);
+}
+
+const dehors = (url, texte, classe = 'bouton') => `<a class="${classe}" href="${url}" target="_blank" rel="noopener">${T(texte)}</a>`;
+let jourAffiche = null;
+function programme() {
+  const e = etat(Mem.reglages.programme), m = mesures(mesParties(), e.debut), z = $('#programme'), ouverts = [...z.querySelectorAll('details')].map((d) => d.open);
+  jourAffiche = e.jour;
+  const reste = e.taches.length - e.faits.length, jours = (d) => new Date(d + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+  const but = `<ul class="objectifs">${m.lignes.map((l) => `<li><b>${T(l.nom)}</b> : ${T(`objectif ${l.but}.`)}<br>${T([l.avant && `Avant : ${l.avant}.`, l.depuis && `Depuis le ${jours(e.debut)} : ${l.depuis}.`].filter(Boolean).join(' ') || 'Pas encore de partie analysée pour le mesurer.')}</li>`).join('')}</ul>${m.depuis && m.depuis < 10 ? `<p class="petit">${T(`Sur ${m.depuis} partie${m.depuis > 1 ? 's' : ''} seulement : attends-en une dizaine avant d'y croire.`)}</p>` : ''}`;
+  if (e.fini) { z.innerHTML = `<h2>Programme terminé</h2><p>${T('Les quatre semaines sont passées. Voici où tu en es.')}</p><div style="margin-top:14px">${but}</div><div class="rangee"><button type="button" class="plein" data-a="reprendre">Recommencer quatre semaines</button></div>`; return; }
+  z.innerHTML = `<h2>Programme du jour</h2>
+    <p>${T(`Semaine ${e.semaine + 1} sur 4${e.avant ? `, à partir du ${jours(e.debut)}` : ''}. ${reste ? 'Environ 45 min.' : 'Journée faite, à demain.'}${e.complets ? ` Cette semaine : ${e.complets} jour${e.complets > 1 ? 's' : ''} complet${e.complets > 1 ? 's' : ''}.` : ''}`)}</p>
+    <ul class="taches">${e.taches.map((t) => `<li><label><input type="checkbox" data-tache="${t.id}"${e.faits.includes(t.id) ? ' checked' : ''}><span><b>${T(t.nom)}</b><small>${T(t.note)}</small></span></label>${t.lien ? dehors(t.lien, t.action) : t.a && !tousExos().length ? '' : `<button type="button" ${t.a ? `data-a="${t.a}"` : `data-ecole="${t.ecole}"`} aria-label="${ech(typo(`${t.action} : ${t.nom}`))}">${t.action}</button>`}</li>`).join('')}</ul>
+    <details><summary>À chaque coup, trois questions</summary><ol>${QUESTIONS.map((q) => `<li>${T(q)}</li>`).join('')}</ol></details>
+    <details><summary>${T(`Objectifs du ${jours(e.fin)}`)}</summary>${but}</details>`;
+  z.querySelectorAll('details').forEach((d, i) => { d.open = !!ouverts[i]; });
+}
+function cocher(id, oui) {
+  const p = Mem.reglages.programme ?? {}, j = jourAffiche, l = new Set(p.faits?.[j] ?? []);
+  if (oui) l.add(id); else l.delete(id);
+  Mem.regler('programme', { ...p, faits: { ...p.faits, [j]: [...l] } });
+  programme();
+  $(`[data-tache="${id}"]`).focus({ preventScroll: true });
 }
 
 async function copierSauvegarde() {
@@ -9210,7 +9295,7 @@ function profil(L) {
   const nb = tousExos().length;
   const bouton = nb ? `<div class="rangee"><button type="button" class="plein" data-a="exos">${nb > 1 ? `S'entraîner sur mes ${nb} erreurs` : "S'entraîner sur mon erreur"}</button></div>` : '';
   if (P.manque) { el.innerHTML = `<h2>Ton profil de joueur</h2><p>${T(`Encore ${P.manque} partie${P.manque > 1 ? 's' : ''} à analyser pour voir ce qui revient d'une partie à l'autre : erreurs répétées, phase fragile, style.`)}</p>${bouton}`; return; }
-  const bExo = (c) => { const x = exerciceDe(c); return x ? `<button type="button" class="plein" data-ecole="${x.cible}">${T(`Exercice : ${x.nom}`)}</button>` : ''; };
+  const bExo = (c) => { const x = exerciceDe(c); return !x ? '' : x.puzzles ? dehors(PUZZLES, `Puzzles : ${x.nom}`, 'bouton plein') : `<button type="button" class="plein" data-ecole="${x.cible}">${T(`Exercice : ${x.nom}`)}</button>`; };
   const noms = { ouverture: 'Ouverture', milieu: 'Milieu', finale: 'Finale' };
   el.innerHTML = `<h2>Ton profil sur ${P.n} parties</h2><div class="profil">
     ${P.conseils.length ? `<ol class="conseils">${P.conseils.map((c) => `<li><h3>${T(c.titre)}</h3><p class="preuve">${T(c.preuve)}.</p><p>${T(c.conseil)}</p>${c.erreurs.length ? `<div class="voir">${c.erreurs.slice(0, 3).map((e) => `<button type="button" data-partie="${ech(e.id)}" data-ply="${e.i + 1}">${T(`Voir ${e.no}${partieDe(e.id)?.coups[e.i].color === 'b' ? '...' : '.'} ${e.san}`)}</button>`).join('')}${bExo(c)}</div>` : ''}</li>`).join('')}</ol>` : `<p>${T("Aucune erreur ne se répète assez pour en faire un défaut. Continue d'ajouter des parties.")}</p>`}
@@ -9603,6 +9688,7 @@ const ACTIONS = {
   'stop-serie': () => { const S = serieEnCours; if (S) { S.stop = true; equipe.annuler(S.groupe); S.finir?.(); } },
   chercher: () => { if (serieEnCours) $('#choix').scrollIntoView({ behavior: 'smooth', block: 'start' }); else chesscom(); },
   reglages: () => { const z = $('#reglages'); z.hidden = !z.hidden; $('[data-a=reglages]').setAttribute('aria-expanded', !z.hidden); },
+  reprendre: () => { Mem.regler('programme', { debut: jourDe(), faits: {} }); programme(); },
   copier: copierSauvegarde, plus: () => { vus += 40; listerChoix(); },
 };
 
@@ -9633,6 +9719,9 @@ document.addEventListener('click', (e) => {
   if (d.var) { const a = fiche(E.p, E.ply - 1).alternatives[+d.var]; lireLigne(E.p.coups[E.ply - 1].before, a.uci, `Variante ${a.san}`); }
 });
 
+$('#programme').addEventListener('change', (e) => { if (e.target.dataset.tache) cocher(e.target.dataset.tache, e.target.checked); });
+// Page laissée ouverte jusqu'au lendemain : les cases repartent à zéro
+document.addEventListener('visibilitychange', () => { if (!document.hidden && E.vue === 'accueil' && jourAffiche !== jourDe()) programme(); });
 $('#import').addEventListener('submit', (e) => { e.preventDefault(); importer($('#pgn').value); });
 $('#fichier').addEventListener('change', async (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) importer(await f.text()); });
 $('#profondeur').addEventListener('change', (e) => Mem.regler('profondeur', +e.target.value));

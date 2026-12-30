@@ -36,29 +36,30 @@
           </select>
         </div>
         <div id="retour-chesscom" role="status"></div>
-        <form id="import">
-          <label for="pgn">Colle un PGN, même sans réseau</label>
-          <textarea id="pgn" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6…"></textarea>
-          <p id="erreur" class="erreur" role="alert" hidden></p>
-          <div class="rangee">
-            <button class="bouton" type="submit">Analyser ce PGN</button>
-            <label class="bouton" for="fichier">Ouvrir un fichier</label>
-            <input id="fichier" type="file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain" class="cache">
-          </div>
-        </form>
       </div>
       <button type="button" id="vitrine" class="vitrine"><span id="mini"></span><span id="legende" class="legende"></span></button>
     </div>
   </div>
 
   <div class="large corps">
+    <section id="programme"></section>
     <section id="choix" hidden></section>
     <section id="faiblesses" hidden></section>
     <section id="apprendre"></section>
     <section id="parties"></section>
     <section>
-      <h2>Copier une seule partie</h2>
-      <p>Dans l'app chess.com&nbsp;:</p>
+      <h2>Ajouter une partie à la main</h2>
+      <form id="import">
+        <label for="pgn">Colle un PGN, même sans réseau</label>
+        <textarea id="pgn" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="1. e4 e5 2. Nf3 Nc6…"></textarea>
+        <p id="erreur" class="erreur" role="alert" hidden></p>
+        <div class="rangee">
+          <button class="bouton" type="submit">Analyser ce PGN</button>
+          <label class="bouton" for="fichier">Ouvrir un fichier</label>
+          <input id="fichier" type="file" accept=".pgn,.txt,application/x-chess-pgn,application/vnd.chess-pgn,text/plain" class="cache">
+        </div>
+      </form>
+      <p class="suite">Pour copier le PGN dans l'app chess.com&nbsp;:</p>
       <ol>
         <li>Ouvre la partie, puis touche la loupe en haut à droite.</li>
         <li>Touche «&nbsp;Options&nbsp;» en bas, puis «&nbsp;Partager&nbsp;».</li>

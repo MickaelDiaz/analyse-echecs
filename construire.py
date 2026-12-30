@@ -6,7 +6,7 @@ from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 SRC, DON = ICI / 'src', ICI / 'outils' / 'donnees'
-ORDRE = ['chess', 'regles', 'ouvertures', 'lexique', 'bilan', 'profil', 'moteur', 'pieces', 'echiquier', 'stockage', 'cours', 'ecole', 'app']
+ORDRE = ['chess', 'regles', 'ouvertures', 'lexique', 'bilan', 'profil', 'moteur', 'pieces', 'echiquier', 'stockage', 'cours', 'ecole', 'programme', 'app']
 b64 = lambda p: base64.b64encode(p.read_bytes()).decode()
 
 def module(nom):

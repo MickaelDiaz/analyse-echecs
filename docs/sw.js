@@ -1,5 +1,5 @@
 // Garde la page entière dans l'appareil. VERSION change à chaque construction, ce qui déclenche la mise à jour.
-const V = 'analyse-echecs-fcbbd216e1';
+const V = 'analyse-echecs-5542095067';
 const FICHIERS = ['./', 'manifest.webmanifest', 'icone-180.png', 'icone-512.png'];
 // La page pèse 10 Mo : Cache.addAll() échoue dessus dans Chrome, donc on lit les octets avant de les ranger.
 const ranger = async (c, f) => {

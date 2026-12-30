@@ -33,7 +33,7 @@ export default async ({ js, photo, clic, attendre, dodo }) => {
   bon(/c.est ça/.test(await dit('#panneau h2')), 'fourchette', await dit('#panneau')); await clic('[data-a=remonter]'); await clic('#cours-retour'); await dodo(80);
 
   // Ouverture : lire, puis rejouer avec une faute, puis sans
-  await clic('[data-ecole=ouvertures]'); await dodo(80); await photo('36-ouvertures', true); await clic('[data-ecole="ouverture:dame-h5"]'); await dodo(80); await photo('37-ouverture');
+  await clic('[data-ecole=ouvertures]'); await dodo(80); await photo('36-ouvertures', true); await clic('#cours-liste [data-ecole="ouverture:dame-h5"]'); await dodo(80); await photo('37-ouverture');
   await clic('[data-ecole="ligne:dame-h5:0"]'); await dodo(80); for (let i = 0; i < 4; i++) { await clic('#nav [data-a=apres]'); await dodo(60); } await dodo(250); await photo('38-lire'); console.log('    ', (await dit('#panneau')).slice(0, 260));
   const L = await js("(()=>{return [...document.querySelectorAll('.fil button')].map(b=>b.textContent)})()"); console.log('     ligne', L.join(' '));
   for (const faute of [true, false]) {
@@ -45,14 +45,14 @@ export default async ({ js, photo, clic, attendre, dodo }) => {
   await clic('[data-a=remonter]'); await dodo(80); bon(/sue/.test(await dit('[data-ecole="ligne:dame-h5:0"]')), await dit('[data-ecole="ligne:dame-h5:0"]')); await clic('#cours-retour'); await clic('#cours-retour'); await dodo(80);
 
   // Finales : mat en suivant les indices, puis pat volontaire
-  await clic('[data-ecole=finales]'); await dodo(80); await clic('[data-ecole="finale:tour"]'); await dodo(100); await photo('40-finale-page'); await clic('[data-ecole="position:tour:2"]'); await pret();
+  await clic('[data-ecole=finales]'); await dodo(80); await clic('#cours-liste [data-ecole="finale:tour"]'); await dodo(100); await photo('40-finale-page'); await clic('[data-ecole="position:tour:2"]'); await pret();
   for (let n = 0; n < 12 && !/Mat en/.test(await dit('#panneau h2')); n++) {
     await attendre("window.__e.Ecole.fen()", 20000); await clic('[data-lecon=indice]'); await attendre("document.querySelector('.fl.mieux')", 25000);
     const u = await js(`(()=>{const l=document.querySelector('.fl.mieux polygon').points[0],t=document.querySelector('.fl.mieux line'),f=(x,y)=>'abcdefgh'[Math.floor(x)]+(8-Math.floor(y));return f(+t.getAttribute('x1'),+t.getAttribute('y1'))+f(l.x,l.y)})()`);
     await jouer(u); await dodo(350);
   }
   bon(/Mat en/.test(await dit('#panneau h2')), 'finale', await dit('#panneau h2'), await dit('#panneau p')); await photo('41-finale-mat');
-  await clic('[data-a=remonter]'); await clic('#cours-retour'); await dodo(80); await clic('[data-ecole="finale:tour"]'); await clic('[data-ecole="position:tour:2"]'); await pret();
+  await clic('[data-a=remonter]'); await clic('#cours-retour'); await dodo(80); await clic('#cours-liste [data-ecole="finale:tour"]'); await clic('[data-ecole="position:tour:2"]'); await pret();
   await jouer('h7b7'); await dodo(200); console.log('     Tb7+ :', await dit('#panneau h2'), '|', await dit('#panneau p'));
   await attendre("/Partie nulle|Coup 2/.test(document.querySelector('#panneau h2').innerText)", 20000); await attendre("/Partie nulle/.test(document.querySelector('#panneau h2').innerText)||window.__e.Ecole.fen()", 20000); console.log('     après :', await dit('#panneau h2'), '|', await dit('#panneau p'));
   if (/Ra8/.test(await dit('#panneau p'))) { await jouer('c6b6'); await dodo(150); bon((await dit('#panneau h2')) === 'Pat', 'pat reconnu', await dit('#panneau p')); await photo('45-pat'); }

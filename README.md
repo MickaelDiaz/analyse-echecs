@@ -2,6 +2,8 @@
 
 Relit une partie d'échecs coup par coup avec Stockfish 18, en français : le coup à jouer, pourquoi, le nom des motifs et des ouvertures, et ce qui revient d'une partie à l'autre. Tout le calcul se fait dans l'appareil.
 
+Le « Programme du jour » propose cinq tâches à cocher, qui changent chaque semaine pendant quatre semaines, et mesure les progrès sur les parties analysées. Les puzzles se font sur chess.com.
+
 La partie « Apprendre » contient des exercices (pièces en danger, coups typiques), 15 ouvertures expliquées à rejouer de mémoire, des finales à gagner contre Stockfish et 21 parties célèbres déjà analysées.
 
 Page en ligne : https://mickaeldiaz.github.io/analyse-echecs/
@@ -25,6 +27,7 @@ Les sources sont dans `src/`. Après un changement : `python3 construire.py`, qu
 - `js/profil.js` : ce qui revient d'une partie à l'autre (au moins 3 parties).
 - `js/cours.js` : textes et coups des ouvertures, des finales, des thèmes et des parties célèbres.
 - `js/ecole.js` : déroulement des leçons et des exercices.
+- `js/programme.js` : programme de quatre semaines, tâches de chaque jour et objectifs (date de départ : `DEBUT`).
 - `js/stockage.js` : parties gardées dans l'appareil, sauvegarde en texte à recoller dans le champ PGN.
 - `js/ouvertures.json` : fabriqué par `node outils/ouvertures.mjs` à partir de `outils/donnees/*.tsv`.
 - `js/exercices.json` : fabriqué par `node outils/exercices.mjs extrait.csv` à partir d'un extrait de la base d'exercices de Lichess.
@@ -40,6 +43,7 @@ Les sources sont dans `src/`. Après un changement : `python3 construire.py`, qu
     node tests/navigateur.mjs tests/s_ecole.mjs /tmp/captures 390 664 clair       # « Apprendre », au doigt
     PSEUDO=pseudo PGN=partie.pgn node tests/navigateur.mjs tests/s_reel.mjs /tmp/captures
     MOIS=parties.pgn node tests/navigateur.mjs tests/s_profil.mjs /tmp/captures
+    node tests/navigateur.mjs tests/s_programme.mjs /tmp/captures 390 664 clair     # programme du jour, à des dates imposées
     MOIS=parties.pgn PSEUDO=Pseudo node tests/navigateur.mjs tests/s_compte.mjs /tmp/captures     # compte, analyse automatique, réglages (chess.com imité)
     WEBKIT_DISABLE_COMPOSITING_MODE=1 WEBKIT_DISABLE_DMABUF_RENDERER=1 GDK_BACKEND=x11 python3 tests/webkit.py /tmp/webkit.png
     node tests/hors_ligne.mjs /tmp/captures     # version en ligne, puis serveur coupé (Chrome)
